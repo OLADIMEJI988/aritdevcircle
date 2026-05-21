@@ -6,6 +6,7 @@ import LandingPage from './pages/LandingPage';
 import ScrollToTop from "./components/ScrollToTop";
 import HackathonPageRework from "./pages/HackathonPageRework";
 import Rules from "./pages/Rules";
+import Challenges from "./pages/Challenges";
 
 function App() {
   return (
@@ -15,6 +16,7 @@ function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/hackathon" element={<HackathonPageRework />} />
         <Route path="/rules" element={<Rules />} />
+        <Route path="/Challenges" element={<Challenges />} />
       </Routes>
     </BrowserRouter>
   )

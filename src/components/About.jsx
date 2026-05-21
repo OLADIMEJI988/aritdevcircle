@@ -112,7 +112,7 @@ export default function Section() {
             animate={isInView ? { opacity: 1, y: 0 } : {}}
             transition={{ duration: 0.6, ease: "easeOut", delay: 0.9 }}
             onClick={() =>
-              (window.location.href = "https://proxy.nas.io/queenaritcircle")
+              (window.location.href = "https://join.queenaritcircle.com/join")
             }
             className="bg-[#fc4f7b] hover:shadow-[0_0_7px_#FF4F76] cursor-pointer hoverEffect 
                             transition text-[#110D0D] mobile:max-xsm:py-[10px] xsm:max-lg:py-4 lg:py-2 

@@ -106,7 +106,7 @@ export default function HackathonPage() {
               ))}
               <button
                 onClick={() =>
-                  (window.location.href = "https://proxy.nas.io/queenaritcircle")
+                  (window.location.href = "https://join.queenaritcircle.com/join")
                 }
                 className="bg-[#fc4f7b] hover:shadow-[0_0_7px_#FF4F76] cursor-pointer hoverEffect transition text-white xl:text-[20px] flex justify-center tracking-wide py-2 xl:pt-3 xl:pb-4 px-7 rounded-full font-semibold hover:opacity-90"
               >
@@ -148,7 +148,7 @@ export default function HackathonPage() {
                   <button
                     onClick={() =>
                       (window.location.href =
-                        "https://proxy.nas.io/queenaritcircle")
+                        "https://join.queenaritcircle.com/join")
                     }
                     className="bg-[#fc4f7b] flex items-center text-white py-2 px-6 rounded-full font-semibold tracking-wide hover:opacity-90 transition mx-auto"
                   >
