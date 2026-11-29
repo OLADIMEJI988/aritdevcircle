@@ -1,15 +1,18 @@
-import React from "react";
+import React, { useState } from "react";
 import { motion } from "framer-motion";
 import flash from "../assets/flash.svg";
 import arrow from "../assets/arrow-right.svg";
-import leftimg from "../assets/Group left.webp";
-import rightimg from "../assets/Group right.webp";
-import xsmobiletopimg from "../assets/new group image 4.webp";
-import xsmobilebottomimg from "../assets/new group image.webp";
+import HeroOrbit from "./HeroOrbit";
+import { leftOrbit, rightOrbit, mtopOrbit, mbottomOrbit } from "./heroOrbitData";
 
 export default function RegularHero() {
   const heading = "FROM LEARNING".split(" ");
   const earn = "TO EARNING!".split(" ");
+  // the icons start travelling along their lines once each side has finished its entry animation
+  const [leftReady, setLeftReady] = useState(false);
+  const [rightReady, setRightReady] = useState(false);
+  const DESKTOP = "(min-width: 1024px)";
+  const MOBILE = "(max-width: 1023px)";
 
   return (
     <div className="flex flex-col lg:flex-row items-center justify-center gap-9 lg:max-blg:gap-11 blg:max-xl:gap-20 mx-[15px] relative z-10">
@@ -18,20 +21,25 @@ export default function RegularHero() {
         initial={{ opacity: 0, x: -50 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ delay: 1.2, duration: 0.6, ease: [0.25, 1, 0.5, 1] }}
+        onAnimationComplete={() => setLeftReady(true)}
         style={{ willChange: "transform, opacity" }}
       >
-        {/* Desktop left image */}
-        <img
-          className="h-auto mobile:max-lg:hidden lg:max-xl:h-[510px] xl:h-full rotate-90 lg:rotate-0"
-          src={leftimg}
-          alt="left hero"
+        {/* Desktop left orbit */}
+        <HeroOrbit
+          data={leftOrbit}
+          running={leftReady}
+          media={DESKTOP}
+          label="left hero"
+          className="w-auto max-w-full min-w-0 h-auto mobile:max-lg:hidden lg:max-xl:h-[510px] xl:h-full rotate-90 lg:rotate-0"
         />
-        
-        {/* Mobile top image */}
-        <img
-          className="h-auto mobile:max-lg:max-h-full lg:hidden md:w-full lg:rotate-0"
-          src={xsmobiletopimg}
-          alt="left hero"
+
+        {/* Mobile top orbit */}
+        <HeroOrbit
+          data={mtopOrbit}
+          running={leftReady}
+          media={MOBILE}
+          label="left hero"
+          className="max-w-full min-w-0 h-auto mobile:max-lg:max-h-full lg:hidden md:w-full lg:rotate-0"
         />
       </motion.div>
 
@@ -114,7 +122,7 @@ export default function RegularHero() {
         {/* CTA Button */}
         <motion.button
           onClick={() =>
-            (window.location.href = "https://join.queenaritcircle.com/join")
+            (window.location.href = "https://queenaritcircle.substack.com")
           }
           className="bg-[#fc4f7b] hover:shadow-[0_0_7px_#FF4F76] transition text-white mobile:max-xsm:py-[10px] xsm:max-lg:py-4 lg:py-2 
                             mobile:max-xsm:px-8 xsm:max-lg:px-9 lg:px-7 rounded-full font-semibold hover:opacity-90 flex items-center gap-3 mx-auto mt-4 lg:mt-7"
@@ -126,7 +134,7 @@ export default function RegularHero() {
           <p className="text-lg tracking-wide">Join the Circle Now</p>
           <div
             onClick={() =>
-              (window.location.href = "https://join.queenaritcircle.com/join")
+              (window.location.href = "https://queenaritcircle.substack.com")
             }
             className="bg-white p-[5px] rounded-full"
           >
@@ -141,17 +149,22 @@ export default function RegularHero() {
         initial={{ opacity: 0, x: 50 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ delay: 1.3, duration: 0.6, ease: [0.25, 1, 0.5, 1] }}
+        onAnimationComplete={() => setRightReady(true)}
         style={{ willChange: "transform, opacity" }}
       >
-        <img
-          className="h-auto mobile:max-lg:hidden lg:h-[510px] xl:h-full md:w-full rotate-90 lg:rotate-0"
-          src={rightimg}
-          alt="right hero"
+        <HeroOrbit
+          data={rightOrbit}
+          running={rightReady}
+          media={DESKTOP}
+          label="right hero"
+          className="w-auto max-w-full min-w-0 h-auto mobile:max-lg:hidden lg:h-[510px] xl:h-full md:w-full rotate-90 lg:rotate-0"
         />
-        <img
-          className="h-auto mobile:max-lg:max-h-full lg:hidden md:w-full lg:rotate-0"
-          src={xsmobilebottomimg}
-          alt="right hero"
+        <HeroOrbit
+          data={mbottomOrbit}
+          running={rightReady}
+          media={MOBILE}
+          label="right hero"
+          className="max-w-full min-w-0 h-auto mobile:max-lg:max-h-full lg:hidden md:w-full lg:rotate-0"
         />
       </motion.div>
     </div>

@@ -38,7 +38,7 @@ export default function RegularParticipate() {
 
           <button
             onClick={() =>
-              (window.location.href = "https://join.queenaritcircle.com/join")
+              (window.location.href = "https://queenaritcircle.substack.com")
             }
             className="bg-[#fc4f7b] hover:shadow-[0_0_7px_#FF4F76] transition text-white mobile:max-xsm:py-[10px] xsm:max-lg:py-4 lg:py-2 
                             mobile:max-xsm:px-8 xsm:max-lg:px-9 lg:px-7 rounded-full font-semibold hover:opacity-90 flex items-center gap-3 mt-10"
@@ -50,7 +50,7 @@ export default function RegularParticipate() {
             <p className="text-lg tracking-wide">Join the Circle Now</p>
             <div
               onClick={() =>
-                (window.location.href = "https://join.queenaritcircle.com/join")
+                (window.location.href = "https://queenaritcircle.substack.com")
               }
               className="bg-white p-[5px] rounded-full"
             >
