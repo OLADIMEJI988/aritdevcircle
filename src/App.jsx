@@ -1,5 +1,5 @@
 import React from "react";
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import './App.css'
 import './index.css' 
 import LandingPage from './pages/LandingPage';
@@ -13,6 +13,7 @@ import GameCentrePlay from "./pages/GameCentrePlay";
 import GameCentreResults from "./pages/GameCentreResults";
 import GameCentreLeaderboard from "./pages/GameCentreLeaderboard";
 import GameCentreAdmin from "./pages/GameCentreAdmin";
+import { ADMIN_ENTRY_PATH, ROUTES } from "./features/game-centre/config";
 
 function App() {
   return (
@@ -28,7 +29,12 @@ function App() {
           <Route path="play" element={<GameCentrePlay />} />
           <Route path="results/:challengeId" element={<GameCentreResults />} />
           <Route path="leaderboard/:challengeId?" element={<GameCentreLeaderboard />} />
-          <Route path="admin" element={<GameCentreAdmin />} />
+          {/* the old /game-centre/admin (and any other unknown Game Centre address) no longer exposes admin pages */}
+          <Route path="*" element={<Navigate to={ROUTES.home} replace />} />
+        </Route>
+        {/* hidden admin entry: sign-in / admin sign-up / dashboard. Access is enforced by the API, not by this path. */}
+        <Route path={ADMIN_ENTRY_PATH} element={<GameShell />}>
+          <Route index element={<GameCentreAdmin />} />
         </Route>
       </Routes>
     </BrowserRouter>

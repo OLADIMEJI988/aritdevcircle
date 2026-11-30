@@ -251,16 +251,23 @@ function ActivityTab() {
 }
 
 export default function GameCentreAdmin() {
-  const { player } = usePlayer();
+  const { player, signOut } = usePlayer();
   const [tab, setTab] = useState('challenges');
+  // keep the hidden admin page out of search results
+  useEffect(() => {
+    const m = document.createElement('meta');
+    m.name = 'robots'; m.content = 'noindex, nofollow';
+    document.head.appendChild(m);
+    return () => { document.head.removeChild(m); };
+  }, []);
   const head = <div className="mb-8 text-center"><Eyebrow>Admin</Eyebrow><h1 className="mt-4 text-[36px] font-semibold tracking-wide text-[#E3E3E3] lg:text-[48px]">Manage challenges</h1></div>;
 
   let body;
   if (player === undefined) body = <Skeleton className="h-[300px]" />;
   else if (!player) {
-    body = <Card className="mx-auto max-w-[440px] p-6"><div className="mb-4 flex items-center gap-2 text-[20px] font-medium text-white"><Lock size={18} className="text-[#fc4f7b]" /> Administrator sign-in</div><AuthForm initialMode="signin" note="Sign in with an administrator account." /></Card>;
+    body = <Card className="mx-auto max-w-[440px] p-6"><div className="mb-4 flex items-center gap-2 text-[20px] font-medium text-white"><Lock size={18} className="text-[#fc4f7b]" /> Administrator sign-in</div><AuthForm admin initialMode="signin" note="Sign in with an administrator account. To create one you need the admin access code." /></Card>;
   } else if (player.role !== 'admin') {
-    body = <Card className="mx-auto max-w-[520px]"><EmptyState icon={ShieldAlert} title="Administrators only" action={<Button to={ROUTES.home} variant="outline">Back to Game Centre</Button>}>Your account doesn't have permission to manage challenges.</EmptyState></Card>;
+    body = <Card className="mx-auto max-w-[520px]"><EmptyState icon={ShieldAlert} title="Administrators only" action={<div className="flex flex-wrap justify-center gap-3"><Button to={ROUTES.home} variant="outline">Back to Game Centre</Button><Button variant="ghost" onClick={signOut}>Sign out</Button></div>}>Your account doesn't have permission to manage challenges.</EmptyState></Card>;
   } else {
     body = (
       <>

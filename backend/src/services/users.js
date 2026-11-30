@@ -1,8 +1,10 @@
 import { query, uuid, isDuplicate } from '../db.js';
 import { hashPassword, verifyPassword } from '../auth/password.js';
 import { signToken } from '../auth/token.js';
-import { badRequest, conflict, HttpError } from '../lib/http.js';
+import { badRequest, conflict, forbidden, notFound, HttpError } from '../lib/http.js';
 import { config } from '../config.js';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { audit } from './audit.js';
 
 export const publicUser = (u) => ({
   id: u.id, email: u.email, displayName: u.display_name, avatarUrl: u.avatar_url || null, role: u.role,
@@ -54,12 +56,48 @@ export async function register(input) {
   return { user: publicUser(user), token: signToken(user.id) };
 }
 
-export async function login({ email, password }) {
+/** Verifies email + password and returns the full user row. Same error whether the email or the password is wrong. */
+async function authenticate({ email, password }) {
   const { rows } = await query('SELECT * FROM gc_users WHERE email = $1', [String(email || '').trim().toLowerCase()]);
   const u = rows[0];
   // verify even when the user is missing to keep timing uniform
   const ok = await verifyPassword(String(password || ''), u ? u.password_hash : 'scrypt$16384$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAA');
   if (!u || !ok) throw new HttpError(401, 'BAD_CREDENTIALS', 'Incorrect email or password.');
+  return u;
+}
+
+export async function login(input) {
+  const u = await authenticate(input);
+  await query('UPDATE gc_users SET last_login_at = clock_timestamp() WHERE id = $1', [u.id]);
+  return { user: publicUser(u), token: signToken(u.id) };
+}
+
+/** Constant-time comparison of the supplied invitation code with ADMIN_REGISTRATION_TOKEN (hashed so lengths match). */
+function inviteCodeMatches(code) {
+  const sha = (v) => createHash('sha256').update(String(v)).digest();
+  return timingSafeEqual(sha(code ?? ''), sha(config.adminRegistrationToken));
+}
+
+/**
+ * Admin sign-up. Only works when ADMIN_REGISTRATION_TOKEN is configured on the server AND the caller supplies it.
+ * The role is fixed to 'admin' here and is never read from the request body. The code is checked before any
+ * password hashing or database work, and an existing (member) account can never be upgraded through this path.
+ */
+export async function registerAdmin({ inviteCode, ...input }) {
+  if (!config.adminRegistrationToken) throw notFound('Not found.'); // closed: behave as if the endpoint does not exist
+  if (typeof inviteCode !== 'string' || !inviteCodeMatches(inviteCode.trim())) {
+    throw forbidden('That access code is not valid.');
+  }
+  const user = await createUser({ email: input.email, displayName: input.displayName, password: input.password, role: 'admin' });
+  try { await audit({ query }, user.id, 'admin.register', 'user', user.id, { email: user.email }); }
+  catch (e) { console.error('Could not write audit entry for admin registration:', e.message); }
+  return { user: publicUser(user), token: signToken(user.id) };
+}
+
+/** Admin sign-in: a correct password for a non-admin account is rejected exactly like a wrong password and no token is issued. */
+export async function loginAdmin(input) {
+  const u = await authenticate(input);
+  if (u.role !== 'admin') throw new HttpError(401, 'BAD_CREDENTIALS', 'Incorrect email or password.');
   await query('UPDATE gc_users SET last_login_at = clock_timestamp() WHERE id = $1', [u.id]);
   return { user: publicUser(u), token: signToken(u.id) };
 }

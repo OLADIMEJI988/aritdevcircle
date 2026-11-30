@@ -63,6 +63,7 @@ git push -u origin main
    | `TRUST_PROXY` | `1` | correct per-IP rate limiting behind Render |
    | `MIN_PLAUSIBLE_MS` | `4000` | too-fast attempts are marked invalid |
    | `ALLOW_REGISTRATION` | `true` | set `false` to close sign-up |
+   | `ADMIN_REGISTRATION_TOKEN` | *(you choose; 24+ random chars)* | optional; only needed to create admins from the hidden admin page. Remove it when done |
 4. When the status is **Live**, copy the service URL (like `https://qac-game-api.onrender.com`) and open
    `<service URL>/api/health`. You should see `{"ok":true,"db":true}`.
    (The first call after idle may take up to a minute: that's the free plan waking up.)
@@ -73,6 +74,13 @@ Plan Free, Health Check Path `/api/live`, and the variables above.
 ## 5. Netlify: point the website at the API
 1. Site configuration → **Environment variables** → add `VITE_QAC_API_URL` = `<Render service URL>` (no trailing slash).
 2. **Deploys → Trigger deploy → Clear cache and deploy site.** The value is baked in at build time, so a rebuild is required.
+
+## 5b. Hidden admin page (optional but recommended)
+The admin sign-in/dashboard no longer lives at `/game-centre/admin` (that address now just redirects to the Game Centre).
+It is served from a secret path set at **build time** on Netlify:
+- `VITE_QAC_ADMIN_PATH` = a random slug of your own, e.g. `qac-ops-9x4k2m7p` (letters, digits, `-`; 8+ chars). Your admin page is then `https://<site>/<slug>`. Change it → rebuild.
+- To let a new admin sign up on that page, set `ADMIN_REGISTRATION_TOKEN` on Render (`openssl rand -hex 24`), share it privately, and **remove it afterwards**. With it unset, admin sign-up is closed and `npm run create-admin` (step 2) still works.
+- The slug is hidden, not secret-grade: it is visible to anyone who inspects your site's JavaScript. The invite code and the server-side admin check are what protect you.
 
 ## 6. Check it works (in this order)
 - [ ] `<Render URL>/api/health` shows `"db":true`.

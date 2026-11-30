@@ -28,6 +28,8 @@ export const config = {
   jwtSecret: env.JWT_SECRET,
   corsOrigins: (env.CORS_ORIGINS || 'http://localhost:5173').split(',').map((s) => s.trim()).filter(Boolean),
   allowRegistration: bool(env.ALLOW_REGISTRATION, true),
+  // Secret invitation code required to create an administrator account. Empty = admin sign-up is closed.
+  adminRegistrationToken: (env.ADMIN_REGISTRATION_TOKEN || '').trim(),
   trustProxy: env.TRUST_PROXY || '',
   gameTimezone: validTz(env.GAME_TIMEZONE || 'UTC'),
   minPlausibleMs: Number(env.MIN_PLAUSIBLE_MS) || 4000,
@@ -40,5 +42,6 @@ export function assertConfig() {
   const problems = [];
   if (!config.databaseUrl) problems.push('DATABASE_URL is not set');
   if (!config.jwtSecret || config.jwtSecret.length < 16) problems.push('JWT_SECRET must be set to a long random string (16+ chars)');
+  if (config.adminRegistrationToken && config.adminRegistrationToken.length < 24) problems.push('ADMIN_REGISTRATION_TOKEN must be at least 24 characters (or leave it empty to close admin sign-up)');
   if (problems.length) throw new Error(`Invalid configuration: ${problems.join('; ')}`);
 }

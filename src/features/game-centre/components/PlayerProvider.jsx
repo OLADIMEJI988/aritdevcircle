@@ -16,11 +16,20 @@ export default function PlayerProvider({ children }) {
     return () => { alive = false; };
   }, []);
 
+  // A 403 from an admin API call means the role changed or never existed: re-read the account so the UI follows the server.
+  useEffect(() => {
+    const recheck = () => { gameApi.me().then(setPlayer).catch(() => {}); };
+    window.addEventListener('qac:forbidden', recheck);
+    return () => window.removeEventListener('qac:forbidden', recheck);
+  }, []);
+
   const signIn = useCallback(async (input) => { const u = await gameApi.login(input); setPlayer(u); return u; }, []);
   const register = useCallback(async (input) => { const u = await gameApi.register(input); setPlayer(u); return u; }, []);
+  const adminSignIn = useCallback(async (input) => { const u = await gameApi.adminLogin(input); setPlayer(u); return u; }, []);
+  const adminRegister = useCallback(async (input) => { const u = await gameApi.adminRegister(input); setPlayer(u); return u; }, []);
   const signOut = useCallback(() => { gameApi.logout(); setPlayer(null); }, []);
   const updateProfile = useCallback(async (input) => { const u = await gameApi.updateProfile(input); setPlayer(u); return u; }, []);
 
-  const value = useMemo(() => ({ player, authError, signIn, register, signOut, updateProfile }), [player, authError, signIn, register, signOut, updateProfile]);
+  const value = useMemo(() => ({ player, authError, signIn, register, adminSignIn, adminRegister, signOut, updateProfile }), [player, authError, signIn, register, adminSignIn, adminRegister, signOut, updateProfile]);
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
 }
