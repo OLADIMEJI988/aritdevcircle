@@ -41,7 +41,11 @@ export default function HackathonPage() {
 
   const revealVariant = {
     hidden: { opacity: 0, y: 50 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.8, ease: "easeOut" } },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: { duration: 0.8, ease: "easeOut" },
+    },
   };
 
   const useReveal = () => {
@@ -106,7 +110,8 @@ export default function HackathonPage() {
               ))}
               <button
                 onClick={() =>
-                  (window.location.href = "https://join.queenaritcircle.com/join")
+                  (window.location.href =
+                    "https://queenaritcircle.substack.com")
                 }
                 className="bg-[#fc4f7b] hover:shadow-[0_0_7px_#FF4F76] cursor-pointer hoverEffect transition text-white xl:text-[20px] flex justify-center tracking-wide py-2 xl:pt-3 xl:pb-4 px-7 rounded-full font-semibold hover:opacity-90"
               >
@@ -148,7 +153,7 @@ export default function HackathonPage() {
                   <button
                     onClick={() =>
                       (window.location.href =
-                        "https://join.queenaritcircle.com/join")
+                        "https://queenaritcircle.substack.com")
                     }
                     className="bg-[#fc4f7b] flex items-center text-white py-2 px-6 rounded-full font-semibold tracking-wide hover:opacity-90 transition mx-auto"
                   >
@@ -192,7 +197,9 @@ export default function HackathonPage() {
               variants={revealVariant}
               className="lg:hidden tracking-wide"
             >
-              <p className="text-4xl sm:text-4xl md:text-5xl">All You Need To</p>
+              <p className="text-4xl sm:text-4xl md:text-5xl">
+                All You Need To
+              </p>
               <p className="text-4xl sm:text-4xl md:text-5xl my-2">
                 Know About <span className="text-[#fc4f7b]">October</span>
               </p>
@@ -224,18 +231,20 @@ export default function HackathonPage() {
 
               <div className="text-start flex flex-col justify-center h-full lg:w-[800px] mt-6 lg:mt-0 lg:mb-80">
                 <p className="text-base sm:text-lg md:text-xl lg:text-[19px] lxl:text-[24px] font-normal tracking-wide leading-relaxed lg:leading-10">
-                  Welcome to the central hub for our upcoming community hackathon!
-                  This is where you’ll find all the key dates, details, and updates
-                  to guide you from registration all the way to the awards ceremony.
+                  Welcome to the central hub for our upcoming community
+                  hackathon! This is where you’ll find all the key dates,
+                  details, and updates to guide you from registration all the
+                  way to the awards ceremony.
                 </p>
                 <p className="text-base sm:text-lg md:text-xl lg:text-[18px] lxl:text-[23px] font-thin tracking-wide mt-5 leading-relaxed lg:leading-8">
                   Our hackathon is designed to give early-career developers,
-                  designers, and product managers the closest possible simulation of
-                  real-world software ideation, development, and deployment.
+                  designers, and product managers the closest possible
+                  simulation of real-world software ideation, development, and
+                  deployment.
                 </p>
                 <p className="text-base sm:text-lg md:text-xl lg:text-[18px] lxl:text-[23px] font-thin tracking-wide mt-5 leading-relaxed lg:leading-8">
-                  If you’ve been looking for a way to sharpen your skills, collaborate
-                  in teams, and bring an app concept to life,{" "}
+                  If you’ve been looking for a way to sharpen your skills,
+                  collaborate in teams, and bring an app concept to life,{" "}
                   <span className="text-[#ff668d] font-bold">this is it!</span>
                 </p>
               </div>
@@ -269,8 +278,7 @@ export default function HackathonPage() {
                 id="purpose"
                 className="text-4xl pt-2 lg:text-5xl mt-20 lg:mt-[80px] mobile:max-xxm:mt-32 xxm:max-lg:mt-0 leading-normal mb-8 md:mb-10 px-4 tracking-wide"
               >
-                Purpose Of The{" "}
-                <span className="text-[#fc4f7b]">Hackathon</span>
+                Purpose Of The <span className="text-[#fc4f7b]">Hackathon</span>
               </p>
 
               <div className="flex flex-col lg:flex-row lg:h-[430px] px-4 lg:px-[15px] mobile:max-lg:gap-2 gap-8 justify-center items-center">
@@ -284,17 +292,17 @@ export default function HackathonPage() {
 
                 <div className="text-start w-full lg:w-[800px] mt-6 lg:mt-0">
                   <p className="text-base sm:text-lg md:text-xl lg:text-[18px] lxl:text-[23px] font-thin tracking-wide">
-                    The purpose of the hackathon is to bridge the gap between theory
-                    and practice. Many early career professionals know how to code,
-                    design, or manage but haven't yet worked in a fast-paced,
-                    cross-functional team environment where real products are built.
-                    By participating you will:
+                    The purpose of the hackathon is to bridge the gap between
+                    theory and practice. Many early career professionals know
+                    how to code, design, or manage but haven't yet worked in a
+                    fast-paced, cross-functional team environment where real
+                    products are built. By participating you will:
                   </p>
                   <div className="text-base sm:text-lg md:text-xl lg:text-[18px] lxl:text-[23px] font-thin tracking-wide mt-5 space-y-3">
                     <p className="flex">
                       <span className="-mt-[5px] mr-2 font-bold">.</span>
-                      Collaborate with developers, designers and product managers in
-                      a balanced team.
+                      Collaborate with developers, designers and product
+                      managers in a balanced team.
                     </p>
                     <p className="flex">
                       <span className="-mt-[5px] mr-2 font-bold">.</span>
@@ -303,13 +311,13 @@ export default function HackathonPage() {
                     </p>
                     <p className="flex">
                       <span className="-mt-[5px] mr-2 font-bold">.</span>
-                      Learn to manage time, prioritize features and work with real
-                      world constraints.
+                      Learn to manage time, prioritize features and work with
+                      real world constraints.
                     </p>
                     <p className="flex">
                       <span className="-mt-[5px] mr-2 font-bold">.</span>
-                      Build portfolio worthy experience to showcase to employers and
-                      clients.
+                      Build portfolio worthy experience to showcase to employers
+                      and clients.
                     </p>
                   </div>
                 </div>

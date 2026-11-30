@@ -1,12 +1,12 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Link } from 'react-router-dom';
-import { Link as ScrollLink } from 'react-scroll';
+import { Link } from "react-router-dom";
+import { Link as ScrollLink } from "react-scroll";
 import Logo from "../assets/QueenAritCircleLogo.webp";
 import glow from "../assets/inner glow.webp";
 import mobileglow from "../assets/inner glow mobile.webp";
 
-import './LandingPage.css'
+import "./LandingPage.css";
 import Offer from "../components/Offer";
 import About from "../components/About";
 import Events from "../components/Events";
@@ -28,9 +28,9 @@ export default function LandingPage() {
       case "Programmes":
         return "events-section";
       case "Testimonials":
-        return "testimonials"; 
+        return "testimonials";
       case "FAQ":
-        return "faq"; 
+        return "faq";
       default:
         return "";
     }
@@ -90,17 +90,25 @@ export default function LandingPage() {
                     </ScrollLink>
                     <span className="absolute left-0 -bottom-1 w-0 h-[2px] bg-[#fc4f7b] transition-all duration-300 group-hover:w-full"></span>
                   </p>
-                )
+                ),
               )}
               <p className="relative cursor-pointer text-[#BBBABA] group hover:text-white transition">
-                <Link to="/game-centre" className="inline-flex items-center gap-2">
+                <Link
+                  to="/game-centre"
+                  className="inline-flex items-center gap-2"
+                >
                   Game Centre
-                  <span className="rounded-full bg-[#fc4f7b] px-2 py-[1px] text-[10px] font-semibold uppercase tracking-wider text-white">New</span>
+                  <span className="rounded-full bg-[#fc4f7b] px-2 py-[1px] text-[10px] font-semibold uppercase tracking-wider text-white">
+                    New
+                  </span>
                 </Link>
                 <span className="absolute left-0 -bottom-1 w-0 h-[2px] bg-[#fc4f7b] transition-all duration-300 group-hover:w-full"></span>
               </p>
-              <button 
-                onClick={() => window.location.href = "https://join.queenaritcircle.com/join"} 
+              <button
+                onClick={() =>
+                  (window.location.href =
+                    "https://queenaritcircle.substack.com")
+                }
                 className="bg-[#fc4f7b] hover:shadow-[0_0_7px_#FF4F76] cursor-pointer hoverEffect transition text-white xl:text-[20px] flex justify-center tracking-wide py-2 xl:pt-3 xl:pb-4 px-7 rounded-full font-semibold hover:opacity-90"
               >
                 Join it’s Free
@@ -141,12 +149,22 @@ export default function LandingPage() {
                     </ScrollLink>
                   ))}
 
-                  <Link to="/game-centre" onClick={() => setIsOpen(false)} className="hover:cursor-pointer">
-                    Game Centre <span className="ml-1 rounded-full bg-[#fc4f7b] px-2 py-[1px] align-middle text-[11px] font-semibold uppercase tracking-wider text-white">New</span>
+                  <Link
+                    to="/game-centre"
+                    onClick={() => setIsOpen(false)}
+                    className="hover:cursor-pointer"
+                  >
+                    Game Centre{" "}
+                    <span className="ml-1 rounded-full bg-[#fc4f7b] px-2 py-[1px] align-middle text-[11px] font-semibold uppercase tracking-wider text-white">
+                      New
+                    </span>
                   </Link>
 
-                  <button 
-                    onClick={() => window.location.href = "https://join.queenaritcircle.com/join"} 
+                  <button
+                    onClick={() =>
+                      (window.location.href =
+                        "https://queenaritcircle.substack.com")
+                    }
                     className="bg-[#fc4f7b] flex items-center text-white py-2 px-6 rounded-full font-semibold tracking-wide hover:opacity-90 transition mx-auto"
                   >
                     Join it’s Free
@@ -158,7 +176,7 @@ export default function LandingPage() {
         </header>
 
         {/* Hero Sections */}
-        
+
         <RegularHero />
         {/* <HackathonHero /> */}
       </div>

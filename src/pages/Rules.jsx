@@ -46,7 +46,7 @@ export default function Rules() {
           <div className="flex gap-7 xl:gap-10 text-sm lg:text-[15px] xl:text-[19px] items-center tracking-wide">
             <button
               onClick={() =>
-                (window.location.href = "https://join.queenaritcircle.com/join")
+                (window.location.href = "https://queenaritcircle.substack.com")
               }
               className="bg-[#fc4f7b] hover:shadow-[0_0_7px_#FF4F76] cursor-pointer hoverEffect transition text-white xl:text-[20px] flex justify-center tracking-wide py-2 xl:pt-3 xl:pb-4 px-7 rounded-full font-semibold hover:opacity-90"
             >
@@ -165,7 +165,7 @@ export default function Rules() {
 
           <motion.button
             onClick={() =>
-              (window.location.href = "https://join.queenaritcircle.com/join")
+              (window.location.href = "https://queenaritcircle.substack.com")
             }
             className="bg-[#fc4f7b] hover:shadow-[0_0_7px_#FF4F76] transition text-white mobile:max-xsm:py-[10px] xsm:max-lg:py-4 lg:py-2 mobile:max-xsm:px-8 xsm:max-lg:px-9 lg:px-7 rounded-full font-semibold hover:opacity-90 flex items-center gap-3 mx-auto mt-4 lg:mt-7"
             initial={{ opacity: 0, y: 25 }}
@@ -176,7 +176,7 @@ export default function Rules() {
             <p className="text-lg tracking-wide">Join the Circle Here</p>
             <div
               onClick={() =>
-                (window.location.href = "https://join.queenaritcircle.com/join")
+                (window.location.href = "https://queenaritcircle.substack.com")
               }
               className="bg-white p-[5px] rounded-full"
             >

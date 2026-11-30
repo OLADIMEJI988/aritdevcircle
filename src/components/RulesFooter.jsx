@@ -159,7 +159,7 @@ export default function RulesFooter() {
         {/* CTA Button */}
         <motion.button
           onClick={() =>
-            (window.location.href = "https://join.queenaritcircle.com/join")
+            (window.location.href = "https://queenaritcircle.substack.com")
           }
           className="bg-[#fc4f7b] text-white mobile:max-xsm:py-[10px] xsm:max-lg:py-4 lg:py-2 
                             mobile:max-xsm:px-8 xsm:max-lg:px-9 lg:px-7 rounded-full font-semibold flex items-center gap-3 mx-auto hover:shadow-[0_0_7px_#FF4F76] transition hover:opacity-90 mt-6 sm:mt-8 text-sm sm:text-base"
