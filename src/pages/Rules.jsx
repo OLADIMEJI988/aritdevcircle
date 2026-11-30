@@ -173,7 +173,7 @@ export default function Rules() {
             transition={{ duration: 0.5, delay: 0.3, ease: [0.25, 1, 0.5, 1] }}
             style={{ willChange: "transform, opacity" }}
           >
-            <p className="text-lg tracking-wide">Join the Circle Here</p>
+            <p className="text-lg tracking-wide">Join the CIRCLE Here</p>
             <div
               onClick={() =>
                 (window.location.href = "https://queenaritcircle.substack.com")
