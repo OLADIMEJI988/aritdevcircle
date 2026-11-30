@@ -7,10 +7,10 @@ import { usePlayer } from '../hooks';
 const input = 'w-full rounded-xl border border-[#3a3a3a] bg-[#0E0E0E] px-4 py-2.5 text-white placeholder:text-[#6b6b6b] focus:border-[#fc4f7b] focus:outline-none';
 
 /** Sign in / create account against the Game Centre backend. */
-export function AuthForm({ onDone, initialMode = 'signin', note }) {
-  const { signIn, register } = usePlayer();
+export function AuthForm({ onDone, initialMode = 'signin', note, admin = false }) {
+  const { signIn, register, adminSignIn, adminRegister } = usePlayer();
   const [mode, setMode] = useState(initialMode);
-  const [f, setF] = useState({ email: '', password: '', displayName: '' });
+  const [f, setF] = useState({ email: '', password: '', displayName: '', inviteCode: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
@@ -19,8 +19,11 @@ export function AuthForm({ onDone, initialMode = 'signin', note }) {
     e.preventDefault();
     setBusy(true); setError('');
     try {
-      if (mode === 'signin') await signIn({ email: f.email, password: f.password });
-      else await register(f);
+      if (admin) {
+        if (mode === 'signin') await adminSignIn({ email: f.email, password: f.password });
+        else await adminRegister(f);
+      } else if (mode === 'signin') await signIn({ email: f.email, password: f.password });
+      else await register({ email: f.email, password: f.password, displayName: f.displayName });
       onDone?.();
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   }
@@ -48,6 +51,12 @@ export function AuthForm({ onDone, initialMode = 'signin', note }) {
         <label htmlFor="qac-pw" className="mb-1 block text-[13px] text-[#BBBABA]">Password{mode === 'register' ? ' (8+ characters)' : ''}</label>
         <input id="qac-pw" type="password" className={input} value={f.password} onChange={set('password')} required minLength={mode === 'register' ? 8 : undefined} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />
       </div>
+      {admin && mode === 'register' && (
+        <div>
+          <label htmlFor="qac-ic" className="mb-1 block text-[13px] text-[#BBBABA]">Admin access code</label>
+          <input id="qac-ic" type="password" className={input} value={f.inviteCode} onChange={set('inviteCode')} required autoComplete="off" spellCheck={false} />
+        </div>
+      )}
       {error && <p role="alert" className="text-[14px] text-[#ff8aa5]">{error}</p>}
       <Button type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}</Button>
     </form>

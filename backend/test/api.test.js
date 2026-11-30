@@ -397,3 +397,58 @@ test('database enforces integrity independently of the API', async () => {
   await query('DELETE FROM gc_challenges WHERE id = $1', [cid]);
   assert.equal((await query('SELECT count(*) AS n FROM gc_questions WHERE id = $1', [qid])).rows[0].n, 0); // cascade
 });
+
+test('admin registration: closed by default, needs the invite code, assigns the admin role server-side', async () => {
+  const body = { email: 'newadmin@example.com', displayName: 'New Admin', password: 'password123' };
+  const saved = config.adminRegistrationToken;
+  try {
+    // 1. no ADMIN_REGISTRATION_TOKEN configured: the endpoint behaves as if it does not exist
+    config.adminRegistrationToken = '';
+    assert.equal((await api('POST', '/api/auth/admin/register', { body: { ...body, inviteCode: 'anything' } })).status, 404);
+
+    config.adminRegistrationToken = 'test-invite-code-0123456789abcdef';
+    // 2. missing / wrong code is rejected and creates nothing
+    assert.equal((await api('POST', '/api/auth/admin/register', { body })).status, 403);
+    assert.equal((await api('POST', '/api/auth/admin/register', { body: { ...body, inviteCode: 'wrong-code' } })).status, 403);
+    assert.equal((await query(`SELECT count(*) AS n FROM gc_users WHERE email = $1`, [body.email])).rows[0].n, 0);
+
+    // 3. correct code: account is an admin in the database, in the response and for the admin API
+    const ok = await api('POST', '/api/auth/admin/register', { body: { ...body, inviteCode: config.adminRegistrationToken } });
+    assert.equal(ok.status, 201);
+    assert.equal(ok.body.user.role, 'admin');
+    assert.equal((await query(`SELECT role FROM gc_users WHERE email = $1`, [body.email])).rows[0].role, 'admin');
+    assert.equal((await api('GET', '/api/admin/challenges', { token: ok.body.token })).status, 200);
+    assert.equal((await api('GET', '/api/auth/me', { token: ok.body.token })).body.user.role, 'admin');
+    assert.equal((await query(`SELECT count(*) AS n FROM gc_audit_log WHERE action = 'admin.register'`)).rows[0].n, 1);
+
+    // 4. an existing member can never be upgraded through the admin sign-up
+    await member('Plainjane');
+    const up = await api('POST', '/api/auth/admin/register', { body: { email: 'plainjane@example.com', displayName: 'Plainjane2', password: 'password123', inviteCode: config.adminRegistrationToken } });
+    assert.equal(up.status, 409);
+    assert.equal((await query(`SELECT role FROM gc_users WHERE email = 'plainjane@example.com'`)).rows[0].role, 'member');
+  } finally { config.adminRegistrationToken = saved; }
+});
+
+test('public registration can never create an admin, even if a role is sent', async () => {
+  const r = await api('POST', '/api/auth/register', { body: { email: 'sneaky@example.com', displayName: 'Sneaky', password: 'password123', role: 'admin', inviteCode: 'x' } });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.user.role, 'member');
+  assert.equal((await query(`SELECT role FROM gc_users WHERE email = 'sneaky@example.com'`)).rows[0].role, 'member');
+});
+
+test('admin sign-in rejects members like a wrong password; members get 401/403 on every admin API', async () => {
+  const memberLogin = await api('POST', '/api/auth/admin/login', { body: { email: 'sneaky@example.com', password: 'password123' } });
+  assert.equal(memberLogin.status, 401);
+  assert.equal(memberLogin.body.token, undefined);
+  const adminLogin = await api('POST', '/api/auth/admin/login', { body: { email: 'admin@example.com', password: 'adminpass123' } });
+  assert.equal(adminLogin.status, 200);
+  assert.equal(adminLogin.body.user.role, 'admin');
+
+  const memberToken = (await api('POST', '/api/auth/login', { body: { email: 'sneaky@example.com', password: 'password123' } })).body.token;
+  const id = randomUUID();
+  for (const [m, p] of [['GET', '/api/admin/challenges'], ['POST', '/api/admin/challenges'], ['GET', `/api/admin/challenges/${id}`], ['PUT', `/api/admin/challenges/${id}`],
+    ['DELETE', `/api/admin/challenges/${id}`], ['POST', `/api/admin/challenges/${id}/publish`], ['GET', `/api/admin/challenges/${id}/results`], ['GET', '/api/admin/audit']]) {
+    assert.equal((await api(m, p)).status, 401, `${m} ${p} signed out`);
+    assert.equal((await api(m, p, { token: memberToken, body: m === 'GET' || m === 'DELETE' ? undefined : {} })).status, 403, `${m} ${p} as member`);
+  }
+});

@@ -47,7 +47,10 @@ async function request(method, path, body) {
   let json = null;
   try { json = await res.json(); } catch { /* non-JSON error page */ }
   if (!res.ok) {
-    if (res.status === 401 && token) { store.clear(); memoryToken = null; }
+    // a failed admin sign-in must not sign out an unrelated member session
+    if (res.status === 401 && token && !path.startsWith('/auth/admin/')) { store.clear(); memoryToken = null; }
+    // the server says this account is not (or no longer) allowed: let the UI re-check the account's role
+    if (res.status === 403 && path.startsWith('/admin/') && typeof window !== 'undefined') window.dispatchEvent(new Event('qac:forbidden'));
     throw new ApiError(json?.error?.message || `Request failed (${res.status}).`, { code: json?.error?.code || 'HTTP_ERROR', status: res.status });
   }
   return sync(json);
@@ -60,6 +63,8 @@ export const gameApi = {
   /* ----- auth ----- */
   async register(input) { const r = await post('/auth/register', input); store.set(r.token); memoryToken = r.token; return r.user; },
   async login(input) { const r = await post('/auth/login', input); store.set(r.token); memoryToken = r.token; return r.user; },
+  async adminLogin(input) { const r = await post('/auth/admin/login', input); store.set(r.token); memoryToken = r.token; return r.user; },
+  async adminRegister(input) { const r = await post('/auth/admin/register', input); store.set(r.token); memoryToken = r.token; return r.user; },
   logout() { store.clear(); memoryToken = null; },
   hasToken: () => !!getToken(),
   async me() { return (await get('/auth/me')).user; },
