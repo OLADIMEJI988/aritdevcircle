@@ -60,7 +60,7 @@ export async function login({ email, password }) {
   // verify even when the user is missing to keep timing uniform
   const ok = await verifyPassword(String(password || ''), u ? u.password_hash : 'scrypt$16384$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAA');
   if (!u || !ok) throw new HttpError(401, 'BAD_CREDENTIALS', 'Incorrect email or password.');
-  await query('UPDATE gc_users SET last_login_at = UTC_TIMESTAMP(3) WHERE id = $1', [u.id]);
+  await query('UPDATE gc_users SET last_login_at = clock_timestamp() WHERE id = $1', [u.id]);
   return { user: publicUser(u), token: signToken(u.id) };
 }
 

@@ -1,87 +1,69 @@
-import mysql from 'mysql2/promise';
-import { createHash, randomUUID } from 'node:crypto';
+import pg from 'pg';
+import { randomUUID } from 'node:crypto';
 import { config } from './config.js';
 
 export const uuid = () => randomUUID();
 
-/**
- * All SQL in the services is written with numbered placeholders ($1, $2 ...), which may
- * repeat. MySQL/MariaDB wants positional "?", so expand them (duplicating values) here.
- */
-function compile(text, params = []) {
-  const values = [];
-  const sql = text.replace(/\$(\d+)/g, (_, n) => {
-    values.push(params[Number(n) - 1]);
-    return '?';
-  });
-  return [sql, values];
-}
-
-// DATE columns -> 'YYYY-MM-DD' strings (no timezone shifting), TINYINT(1) -> boolean.
-// DATETIME columns are stored in UTC and parsed as UTC (timezone: 'Z').
-const typeCast = (field, next) => {
-  if (field.type === 'DATE') return field.string();
-  if (field.type === 'TINY' && field.length === 1) { const v = field.string(); return v === null ? null : v === '1'; }
-  return next();
-};
+// Result typing: bigint (count(*), row_number()) -> number, date -> 'YYYY-MM-DD' string (no timezone shifting).
+// timestamptz columns come back as JS Date objects (exact instants).
+pg.types.setTypeParser(20, (v) => Number(v));
+pg.types.setTypeParser(1082, (v) => v);
 
 let pool;
 export function getPool() {
   if (!pool) {
-    pool = mysql.createPool({
-      uri: config.databaseUrl,
+    pool = new pg.Pool({
+      connectionString: config.databaseUrl,
+      // Neon/Render need TLS. sslmode=... in DATABASE_URL is honoured; DB_SSL=true forces it.
       ssl: config.dbSsl ? { rejectUnauthorized: false } : undefined,
-      connectionLimit: 10,
-      timezone: 'Z',
-      charset: 'utf8mb4',
-      typeCast,
-      multipleStatements: false,
+      max: 10,
+      idleTimeoutMillis: 30_000,
+      // a suspended Neon database needs a few seconds to wake on the first query
+      connectionTimeoutMillis: 30_000,
+      keepAlive: true,
     });
-    pool.pool.on('connection', (conn) => conn.query("SET time_zone = '+00:00'"));
+    // An idle connection can be dropped by the server (e.g. Neon suspending its compute).
+    // Without this handler that would crash the whole process; pg discards the dead client itself.
+    pool.on('error', (err) => console.warn(`Idle database connection dropped: ${err.message}`));
   }
   return pool;
 }
 
-/** Wraps a mysql2 connection/pool so callers get pg-style `{ rows }` results. */
-function wrap(target) {
-  return {
-    async query(text, params) {
-      const [sql, values] = compile(text, params);
-      const [res] = await target.query(sql, values);
-      if (Array.isArray(res)) return { rows: res, affectedRows: res.length };
-      return { rows: [], affectedRows: res.affectedRows, insertId: res.insertId };
-    },
-  };
-}
+const TRANSIENT = new Set(['57P01', '57P02', '57P03', '08000', '08003', '08006', 'ECONNRESET', 'ETIMEDOUT', 'EPIPE']);
+const isReadOnly = (text) => /^\s*(select|with)\b/i.test(text);
 
-export const query = (text, params) => wrap(getPool()).query(text, params);
+/** Single statement on the pool. Read-only statements are retried once if the connection was dropped. */
+export async function query(text, params) {
+  try {
+    return await getPool().query(text, params);
+  } catch (e) {
+    if (isReadOnly(text) && TRANSIENT.has(e.code)) return getPool().query(text, params);
+    throw e;
+  }
+}
 
 /**
  * Run fn(client) in a transaction (READ COMMITTED). `client.lock(name)` takes a
- * named database lock that is released when the transaction ends.
+ * transaction-scoped advisory lock, released automatically at COMMIT/ROLLBACK
+ * (so it also works through Neon's pooled connection string).
  */
 export async function tx(fn) {
-  const conn = await getPool().getConnection();
-  const held = [];
-  const client = wrap(conn);
-  client.lock = async (name) => {
-    const key = `qac:${createHash('sha1').update(String(name)).digest('hex')}`.slice(0, 60);
-    const [rows] = await conn.query('SELECT GET_LOCK(?, 15) AS got', [key]);
-    if (rows[0].got !== 1) throw new Error('Could not obtain a database lock; please retry.');
-    held.push(key);
+  const conn = await getPool().connect();
+  const client = {
+    query: (text, params) => conn.query(text, params),
+    lock: async (name) => { await conn.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`qac:${name}`]); },
   };
+  let broken = false;
   try {
-    await conn.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
-    await conn.beginTransaction();
+    await conn.query('BEGIN');
     const out = await fn(client);
-    await conn.commit();
+    await conn.query('COMMIT');
     return out;
   } catch (e) {
-    try { await conn.rollback(); } catch { /* ignore */ }
+    try { await conn.query('ROLLBACK'); } catch { broken = true; }
     throw e;
   } finally {
-    for (const k of held) { try { await conn.query('SELECT RELEASE_LOCK(?)', [k]); } catch { /* ignore */ } }
-    conn.release();
+    conn.release(broken);
   }
 }
 
@@ -91,11 +73,11 @@ export async function closePool() {
 
 /** Database clock in epoch ms (single source of truth for timing). */
 export async function dbNow(client = { query }) {
-  const { rows } = await client.query('SELECT UTC_TIMESTAMP(3) AS t');
+  const { rows } = await client.query('SELECT clock_timestamp() AS t');
   return rows[0].t.getTime();
 }
 
-/** True for a unique-key violation; `key` is matched against the index name in the message. */
-export const isDuplicate = (e, key) => e && e.code === 'ER_DUP_ENTRY' && (!key || String(e.sqlMessage).includes(key));
+/** True for a unique-key violation; `key` is matched against the constraint/index name. */
+export const isDuplicate = (e, key) => e && e.code === '23505' && (!key || String(e.constraint || '').includes(key));
 /** True for CHECK-constraint failures and for errors raised by the optional triggers. */
-export const isCheckViolation = (e) => e && (e.code === 'ER_CONSTRAINT_FAILED' || e.code === 'ER_CHECK_CONSTRAINT_VIOLATED' || e.code === 'ER_SIGNAL_EXCEPTION');
+export const isCheckViolation = (e) => e && (e.code === '23514' || e.code === 'P0001');

@@ -24,7 +24,7 @@ async function writeQuestions(client, challengeId, questions) {
       [qid, challengeId, i + 1, q.text, q.explanation]);
     for (let o = 0; o < q.options.length; o++) {
       await client.query('INSERT INTO gc_options (id, question_id, position, text, is_correct) VALUES ($1,$2,$3,$4,$5)',
-        [uuid(), qid, o + 1, q.options[o], o === q.correctIndex ? 1 : 0]);
+        [uuid(), qid, o + 1, q.options[o], o === q.correctIndex]);
     }
   }
 }
@@ -33,7 +33,7 @@ function mapDbError(e) {
   if (isDuplicate(e, 'challenges_date')) {
     return conflict('A challenge already exists for that date. Edit it, or choose another date.', 'DATE_TAKEN');
   }
-  if (isCheckViolation(e)) return badRequest(e.sqlMessage || e.message, 'INVALID');
+  if (isCheckViolation(e)) return badRequest(e.message, 'INVALID');
   return e;
 }
 
@@ -47,7 +47,7 @@ async function assertPublishable(client, id, expected) {
   const bad = await client.query(
     `SELECT q.id FROM gc_questions q WHERE q.challenge_id = $1
        AND ( (SELECT COUNT(*) FROM gc_options o WHERE o.question_id = q.id) < 2
-          OR (SELECT COUNT(*) FROM gc_options o WHERE o.question_id = q.id AND o.is_correct = 1) <> 1 )`, [id]);
+          OR (SELECT COUNT(*) FROM gc_options o WHERE o.question_id = q.id AND o.is_correct) <> 1 )`, [id]);
   if (bad.rows.length) throw badRequest('Every question needs at least 2 options and exactly 1 correct answer.', 'BAD_QUESTION');
 }
 
@@ -109,7 +109,7 @@ export async function update(actorId, id, input) {
       }
       await c.query(
         `UPDATE gc_challenges SET title=$2, topic=$3, description=$4, challenge_date=$5, starts_at=$6, closes_at=$7,
-           time_limit_seconds=$8, max_attempts=$9, updated_by=$10, updated_at=UTC_TIMESTAMP(3) WHERE id=$1`,
+           time_limit_seconds=$8, max_attempts=$9, updated_by=$10, updated_at=clock_timestamp() WHERE id=$1`,
         [id, v.title, v.topic, v.description, v.challengeDate, v.startsAt, v.closesAt, v.timeLimitSeconds, v.maxAttempts, actorId]);
       await writeQuestions(c, id, v.questions);
       await audit(c, actorId, 'challenge.update', 'challenge', id, { title: v.title });
@@ -132,7 +132,7 @@ export async function publish(actorId, id) {
         [id, ch.starts_at, ch.closes_at]);
       if (clash.rows[0]) throw conflict(`This schedule overlaps the published challenge "${clash.rows[0].title}". Only one challenge can be live at a time.`, 'OVERLAP');
       await assertPublishable(c, id, ch.question_count);
-      await c.query(`UPDATE gc_challenges SET status = 'published', published_at = UTC_TIMESTAMP(3), updated_by = $2, updated_at = UTC_TIMESTAMP(3) WHERE id = $1`, [id, actorId]);
+      await c.query(`UPDATE gc_challenges SET status = 'published', published_at = clock_timestamp(), updated_by = $2, updated_at = clock_timestamp() WHERE id = $1`, [id, actorId]);
       await audit(c, actorId, 'challenge.publish', 'challenge', id, { title: ch.title });
     });
     return adminGet(id);
@@ -145,7 +145,7 @@ export async function unpublish(actorId, id) {
     if (!rows[0]) throw notFound('Challenge not found.');
     if (rows[0].status !== 'published') throw conflict('This challenge is not published.', 'NOT_PUBLISHED');
     if (await attemptCount(c, id) > 0) throw conflict('Players have already started this challenge. Use "Close now" to end it instead.', 'LOCKED');
-    await c.query(`UPDATE gc_challenges SET status = 'draft', published_at = NULL, updated_by = $2, updated_at = UTC_TIMESTAMP(3) WHERE id = $1`, [id, actorId]);
+    await c.query(`UPDATE gc_challenges SET status = 'draft', published_at = NULL, updated_by = $2, updated_at = clock_timestamp() WHERE id = $1`, [id, actorId]);
     await audit(c, actorId, 'challenge.unpublish', 'challenge', id, { title: rows[0].title });
   });
   return adminGet(id);
@@ -160,7 +160,7 @@ export async function closeNow(actorId, id) {
     if (!ch) throw notFound('Challenge not found.');
     const now = await dbNow(c);
     if (ch.status !== 'published' || ch.starts_at.getTime() > now || ch.closes_at.getTime() <= now) throw conflict('Only a live challenge can be closed.', 'NOT_LIVE');
-    await c.query('UPDATE gc_challenges SET closes_at = UTC_TIMESTAMP(3), updated_by = $2, updated_at = UTC_TIMESTAMP(3) WHERE id = $1', [id, actorId]);
+    await c.query('UPDATE gc_challenges SET closes_at = clock_timestamp(), updated_by = $2, updated_at = clock_timestamp() WHERE id = $1', [id, actorId]);
     await audit(c, actorId, 'challenge.close', 'challenge', id, { title: ch.title });
   });
   return adminGet(id);
@@ -187,7 +187,7 @@ export async function adminResults(id) {
     `SELECT count(*) AS attempts, count(CASE WHEN status = 'in_progress' THEN 1 END) AS in_progress FROM gc_attempts WHERE challenge_id = $1`, [id]);
   const perQ = await query(`
     SELECT q.id, q.position, q.text,
-      count(aa.question_id) AS answered, count(CASE WHEN aa.is_correct = 1 THEN 1 END) AS correct
+      count(aa.question_id) AS answered, count(*) FILTER (WHERE aa.is_correct) AS correct
     FROM gc_questions q LEFT JOIN gc_attempt_answers aa ON aa.question_id = q.id
     WHERE q.challenge_id = $1 GROUP BY q.id ORDER BY q.position`, [id]);
   return {

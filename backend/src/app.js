@@ -28,6 +28,8 @@ export function createApp() {
   });
   app.use(express.json({ limit: '200kb' }));
 
+  // Liveness only (no database): lets a host's health check run without waking a sleeping database.
+  app.get('/api/live', (req, res) => res.json({ ok: true }));
   app.get('/api/health', async (req, res) => {
     try { await query('SELECT 1'); res.json({ ok: true, db: true }); } catch { res.status(503).json({ ok: false, db: false }); }
   });

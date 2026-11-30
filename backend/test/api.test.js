@@ -1,7 +1,7 @@
-// Integration tests against a REAL MariaDB/MySQL database.
-//   TEST_DATABASE_URL=mysql://user:pass@host:3306/scratch_db npm test
+// Integration tests against a REAL PostgreSQL database.
+//   TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/scratch_db npm test
 // The Game Centre tables in the target database are dropped and rebuilt from database/schema.sql
-// (+ triggers.sql), so point it at a scratch DB.
+// (+ triggers.sql), so point it at a scratch DB (never your real one).
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,7 +18,6 @@ process.env.GAME_TIMEZONE = 'UTC'; // tests build "today" with UTC dates
 const { createApp } = await import('../src/app.js');
 const { config } = await import('../src/config.js');
 const { query, closePool } = await import('../src/db.js');
-const { splitSql } = await import('../src/lib/sql.js');
 const { createUser } = await import('../src/services/users.js');
 config.minPlausibleMs = 1; // tests answer instantly; the "too fast" test restores the real value
 
@@ -47,7 +46,7 @@ const challengeBody = (o = {}) => ({
 let adminToken;
 /** a live window that starts right after the last closed challenge, so windows never overlap */
 async function nextWindow(hours = 2) {
-  const { rows } = await query(`SELECT max(closes_at) AS m FROM gc_challenges WHERE status = 'published' AND closes_at <= UTC_TIMESTAMP(3)`);
+  const { rows } = await query(`SELECT max(closes_at) AS m FROM gc_challenges WHERE status = 'published' AND closes_at <= clock_timestamp()`);
   const start = rows[0].m ? new Date(rows[0].m.getTime() + 1) : new Date(Date.now() - H);
   return { startsAt: start.toISOString(), closesAt: new Date(Date.now() + hours * H).toISOString() };
 }
@@ -75,9 +74,10 @@ async function play(token, challengeId, key, { wrongAt = [] } = {}) {
 
 before(async () => {
   await query('DROP VIEW IF EXISTS gc_leaderboard');
-  for (const t of ['gc_attempt_answers', 'gc_attempts', 'gc_options', 'gc_questions', 'gc_audit_log', 'gc_challenges', 'gc_users']) await query(`DROP TABLE IF EXISTS ${t}`);
+  for (const t of ['gc_attempt_answers', 'gc_attempts', 'gc_options', 'gc_questions', 'gc_audit_log', 'gc_challenges', 'gc_users']) await query(`DROP TABLE IF EXISTS ${t} CASCADE`);
+  await query('DROP FUNCTION IF EXISTS gc_challenges_publish_guard() CASCADE');
   for (const f of ['schema.sql', 'triggers.sql']) {
-    for (const stmt of splitSql(readFileSync(fileURLToPath(new URL(`../database/${f}`, import.meta.url)), 'utf8'))) await query(stmt);
+    await query(readFileSync(fileURLToPath(new URL(`../database/${f}`, import.meta.url)), 'utf8')); // whole script, one batch
   }
   await createUser({ email: 'admin@example.com', displayName: 'Admin', password: 'adminpass123', role: 'admin' });
   server = createApp().listen(0);
@@ -120,7 +120,7 @@ test('game of the day: upcoming -> live -> completed stays visible all day', asy
   assert.equal((await api('GET', '/api/game/overview')).body.leaderboard, null);
 
   // LIVE
-  await query(`UPDATE gc_challenges SET starts_at = UTC_TIMESTAMP(3) - INTERVAL 1 MINUTE WHERE id = $1`, [id]);
+  await query(`UPDATE gc_challenges SET starts_at = clock_timestamp() - interval '1 minute' WHERE id = $1`, [id]);
   t = (await api('GET', '/api/game/today', { token: early })).body;
   assert.equal(t.state, 'live');
   assert.equal(t.attempt.canPlay, true);
@@ -149,13 +149,13 @@ test('game of the day: upcoming -> live -> completed stays visible all day', asy
   assert.equal((await api('GET', '/api/game/today')).body.state, 'completed');
   // an attempt that started before the close and is still inside its allowance means "not final yet"
   const late = await member('Ivy');
-  await query(`UPDATE gc_challenges SET closes_at = UTC_TIMESTAMP(3) + INTERVAL 1 HOUR WHERE id = $1`, [id]);
+  await query(`UPDATE gc_challenges SET closes_at = clock_timestamp() + interval '1 hour' WHERE id = $1`, [id]);
   await api('POST', `/api/game/challenges/${id}/attempts`, { token: late });
-  await query(`UPDATE gc_challenges SET closes_at = UTC_TIMESTAMP(3) - INTERVAL 1 SECOND WHERE id = $1`, [id]);
+  await query(`UPDATE gc_challenges SET closes_at = clock_timestamp() - interval '1 second' WHERE id = $1`, [id]);
   assert.equal((await api('GET', '/api/game/today')).body.summary.finalized, false);
 
   // NEW DAY: nothing dated today -> genuine empty state; the game moves to previous challenges
-  await query(`UPDATE gc_challenges SET challenge_date = $2, starts_at = starts_at - INTERVAL 3 DAY, closes_at = closes_at - INTERVAL 3 DAY WHERE id = $1`, [id, day(-3)]);
+  await query(`UPDATE gc_challenges SET challenge_date = $2, starts_at = starts_at - interval '3 days', closes_at = closes_at - interval '3 days' WHERE id = $1`, [id, day(-3)]);
   assert.equal((await api('GET', '/api/game/today')).body.state, 'none');
   assert.equal((await api('GET', '/api/game/history')).body.history.length, 1);
   await query('DELETE FROM gc_challenges');
@@ -294,7 +294,7 @@ test('full lifecycle: publish, play, record, rank, lock, close, history', async 
   assert.equal(doneToday.challenge.title, 'Live Now');
   assert.equal((await api('GET', '/api/game/overview', { token: topToken })).body.history.length, 0); // not duplicated under "previous"
   // once the day has passed it becomes a previous challenge and today is empty again
-  await query(`UPDATE gc_challenges SET challenge_date = $2, starts_at = starts_at - INTERVAL 3 DAY, closes_at = closes_at - INTERVAL 3 DAY WHERE id = $1`, [id, day(-3)]);
+  await query(`UPDATE gc_challenges SET challenge_date = $2, starts_at = starts_at - interval '3 days', closes_at = closes_at - interval '3 days' WHERE id = $1`, [id, day(-3)]);
   assert.equal((await api('GET', '/api/game/today')).body.state, 'none');
   const hist = (await api('GET', '/api/game/history', { token: topToken })).body.history;
   assert.equal(hist.length, 1);
@@ -318,7 +318,7 @@ test('attempt past the time limit is expired, unranked, and uses the attempt', a
   await api('POST', `/api/admin/challenges/${c.body.id}/publish`, { token: adminToken });
   const m = await member('Late');
   const s = await api('POST', `/api/game/challenges/${c.body.id}/attempts`, { token: m });
-  await query(`UPDATE gc_attempts SET started_at = UTC_TIMESTAMP(3) - INTERVAL 10 MINUTE WHERE id = $1`, [s.body.attempt.id]);
+  await query(`UPDATE gc_attempts SET started_at = clock_timestamp() - interval '10 minutes' WHERE id = $1`, [s.body.attempt.id]);
   const r = await api('POST', `/api/game/attempts/${s.body.attempt.id}/answers`, { token: m, body: { questionId: s.body.question.id, optionId: s.body.question.options[0].id } });
   assert.equal(r.status, 409);
   assert.equal(r.body.error.code, 'TIMED_OUT');
@@ -365,20 +365,35 @@ test('multi-attempt challenges: best valid attempt counts, limit enforced', asyn
   assert.equal(lb.unranked.length, 0); // their perfect attempt supersedes the earlier miss
 });
 
+test('concurrency: parallel starts make one attempt; parallel creates for one date make one challenge', async () => {
+  const live = (await api('GET', '/api/game/today')).body.challenge;
+  if (live) await api('POST', `/api/admin/challenges/${live.id}/close`, { token: adminToken });
+  const body = challengeBody({ title: 'Race check', challengeDate: day(20), ...(await nextWindow()) });
+  const created = await Promise.all(Array.from({ length: 4 }, () => api('POST', '/api/admin/challenges', { token: adminToken, body })));
+  assert.deepEqual(created.map((r) => r.status).sort(), [201, 409, 409, 409]);
+  const c = created.find((r) => r.status === 201).body;
+  assert.equal((await api('POST', `/api/admin/challenges/${c.id}/publish`, { token: adminToken })).status, 200);
+  const m = await member('Racer');
+  const starts = await Promise.all(Array.from({ length: 6 }, () => api('POST', `/api/game/challenges/${c.id}/attempts`, { token: m })));
+  assert.ok(starts.every((r) => r.status === 201), JSON.stringify(starts.map((r) => r.status)));
+  assert.equal(new Set(starts.map((r) => r.body.attempt.id)).size, 1);
+  assert.equal((await query('SELECT count(*) AS n FROM gc_attempts WHERE challenge_id = $1', [c.id])).rows[0].n, 1);
+});
+
 test('database enforces integrity independently of the API', async () => {
   const cid = randomUUID();
   // can't publish an incomplete challenge directly in SQL (optional trigger, installed by the tests)
-  await query(`INSERT INTO gc_challenges (id, title, challenge_date, starts_at, closes_at) VALUES ($1, 'Raw', '2030-01-01', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3) + INTERVAL 1 HOUR)`, [cid]);
-  await assert.rejects(query(`UPDATE gc_challenges SET status = 'published', published_at = UTC_TIMESTAMP(3) WHERE id = $1`, [cid]), /exactly 5 questions/);
+  await query(`INSERT INTO gc_challenges (id, title, challenge_date, starts_at, closes_at) VALUES ($1, 'Raw', '2030-01-01', clock_timestamp(), clock_timestamp() + interval '1 hour')`, [cid]);
+  await assert.rejects(query(`UPDATE gc_challenges SET status = 'published', published_at = clock_timestamp() WHERE id = $1`, [cid]), /exactly 5 questions/);
   // only one correct option per question
   const qid = randomUUID();
   await query(`INSERT INTO gc_questions (id, challenge_id, position, text) VALUES ($1, $2, 1, 'A valid question text')`, [qid, cid]);
-  await query(`INSERT INTO gc_options (id, question_id, position, text, is_correct) VALUES ($1, $2, 1, 'a', 1)`, [randomUUID(), qid]);
-  await assert.rejects(query(`INSERT INTO gc_options (id, question_id, position, text, is_correct) VALUES ($1, $2, 2, 'b', 1)`, [randomUUID(), qid]));
-  await query(`INSERT INTO gc_options (id, question_id, position, text, is_correct) VALUES ($1, $2, 2, 'b', 0)`, [randomUUID(), qid]);
+  await query(`INSERT INTO gc_options (id, question_id, position, text, is_correct) VALUES ($1, $2, 1, 'a', true)`, [randomUUID(), qid]);
+  await assert.rejects(query(`INSERT INTO gc_options (id, question_id, position, text, is_correct) VALUES ($1, $2, 2, 'b', true)`, [randomUUID(), qid]), /gc_options_one_correct_uq/);
+  await query(`INSERT INTO gc_options (id, question_id, position, text, is_correct) VALUES ($1, $2, 2, 'b', false)`, [randomUUID(), qid]);
   // check constraints are enforced (title too short, window reversed)
-  await assert.rejects(query(`INSERT INTO gc_challenges (id, title, challenge_date, starts_at, closes_at) VALUES ($1, 'ab', '2030-01-02', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3) + INTERVAL 1 HOUR)`, [randomUUID()]));
-  await assert.rejects(query(`INSERT INTO gc_challenges (id, title, challenge_date, starts_at, closes_at) VALUES ($1, 'Reversed', '2030-01-03', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3) - INTERVAL 1 HOUR)`, [randomUUID()]));
+  await assert.rejects(query(`INSERT INTO gc_challenges (id, title, challenge_date, starts_at, closes_at) VALUES ($1, 'ab', '2030-01-02', clock_timestamp(), clock_timestamp() + interval '1 hour')`, [randomUUID()]), /gc_challenges_title_chk/);
+  await assert.rejects(query(`INSERT INTO gc_challenges (id, title, challenge_date, starts_at, closes_at) VALUES ($1, 'Reversed', '2030-01-03', clock_timestamp(), clock_timestamp() - interval '1 hour')`, [randomUUID()]), /gc_challenges_window_chk/);
   await query('DELETE FROM gc_challenges WHERE id = $1', [cid]);
   assert.equal((await query('SELECT count(*) AS n FROM gc_questions WHERE id = $1', [qid])).rows[0].n, 0); // cascade
 });

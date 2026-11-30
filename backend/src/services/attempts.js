@@ -41,13 +41,13 @@ async function settleIfExpired(client, attempt, challenge) {
   if (attempt.status !== 'in_progress') return attempt;
   const limitMs = challenge.time_limit_seconds * 1000;
   const { rows } = await client.query(
-    `SELECT TIMESTAMPDIFF(MICROSECOND, $1, UTC_TIMESTAMP(3)) DIV 1000 AS elapsed`, [attempt.started_at]);
+    `SELECT floor(extract(epoch FROM (clock_timestamp() - $1::timestamptz)) * 1000)::bigint AS elapsed`, [attempt.started_at]);
   if (rows[0].elapsed <= limitMs + config.graceMs) return attempt;
   const sc = await client.query(
-    `SELECT count(CASE WHEN is_correct = 1 THEN 1 END) AS score FROM gc_attempt_answers WHERE attempt_id = $1`, [attempt.id]);
+    `SELECT count(*) FILTER (WHERE is_correct) AS score FROM gc_attempt_answers WHERE attempt_id = $1`, [attempt.id]);
   await client.query(
-    `UPDATE gc_attempts SET status = 'expired', finished_at = DATE_ADD(started_at, INTERVAL $2 MICROSECOND),
-       score = $3, total = $4, qualified = 0, invalid_reason = 'time limit exceeded'
+    `UPDATE gc_attempts SET status = 'expired', finished_at = started_at + ($2::bigint * interval '1 microsecond'),
+       score = $3, total = $4, qualified = false, invalid_reason = 'time limit exceeded'
      WHERE id = $1`, [attempt.id, limitMs * 1000, sc.rows[0].score, challenge.question_count]);
   return (await client.query('SELECT * FROM gc_attempts WHERE id = $1', [attempt.id])).rows[0];
 }
@@ -61,7 +61,7 @@ async function getChallengeRow(client, id) {
 export async function findLive(client = { query }) {
   const { rows } = await client.query(
     `SELECT ${CHALLENGE_COLS} FROM gc_challenges c
-     WHERE c.status = 'published' AND c.starts_at <= UTC_TIMESTAMP(3) AND c.closes_at > UTC_TIMESTAMP(3)
+     WHERE c.status = 'published' AND c.starts_at <= clock_timestamp() AND c.closes_at > clock_timestamp()
      ORDER BY c.starts_at DESC LIMIT 1`);
   return rows[0] || null;
 }
@@ -75,7 +75,7 @@ export async function attemptStatus(userId, challengeRow) {
     if (rows[0]) await settleIfExpired(c, rows[0], challengeRow);
   });
   const { rows } = await query(
-    `SELECT count(CASE WHEN status <> 'in_progress' THEN 1 END) AS finished, count(CASE WHEN status = 'in_progress' THEN 1 END) AS open,
+    `SELECT count(*) FILTER (WHERE status <> 'in_progress') AS finished, count(*) FILTER (WHERE status = 'in_progress') AS "open",
             max(attempt_no) AS last_no
      FROM gc_attempts WHERE challenge_id = $1 AND user_id = $2`, [challengeRow.id, userId]);
   const { finished, open } = rows[0];
@@ -107,7 +107,7 @@ export async function start(userId, challengeId) {
     if (qs.length !== ch.question_count) throw conflict('This challenge is not ready.', 'NOT_AVAILABLE');
     const attemptId = uuid();
     await c.query(
-      `INSERT INTO gc_attempts (id, challenge_id, user_id, attempt_no, seed, started_at) VALUES ($1,$2,$3,$4,$5, UTC_TIMESTAMP(3))`,
+      `INSERT INTO gc_attempts (id, challenge_id, user_id, attempt_no, seed, started_at) VALUES ($1,$2,$3,$4,$5, clock_timestamp())`,
       [attemptId, challengeId, userId, used.rows[0].n + 1, randomBytes(12).toString('hex')]);
     const ins = await c.query('SELECT * FROM gc_attempts WHERE id = $1', [attemptId]);
     return { attempt: publicAttempt(ins.rows[0], await dbNow(c)), question: servedQuestion(qs, ins.rows[0].seed, 0), challenge: publicChallenge(ch) };
@@ -153,17 +153,17 @@ export async function answer(userId, attemptId, { questionId, optionId }) {
     const prev = await c.query(
       `SELECT answered_at FROM gc_attempt_answers WHERE attempt_id = $1 ORDER BY answered_at DESC LIMIT 1`, [a.id]);
     const since = prev.rows[0] ? prev.rows[0].answered_at : a.started_at;
-    await c.query(
+    const ins = await c.query(
       `INSERT INTO gc_attempt_answers (attempt_id, question_id, option_id, is_correct, answered_at, time_ms)
-       VALUES ($1,$2,$3,$4, UTC_TIMESTAMP(3), TIMESTAMPDIFF(MICROSECOND, $5, UTC_TIMESTAMP(3)) DIV 1000)`,
-      [a.id, questionId, optionId, opt.correct ? 1 : 0, since]);
-    const ins = await c.query('SELECT answered_at FROM gc_attempt_answers WHERE attempt_id = $1 AND question_id = $2', [a.id, questionId]);
+       VALUES ($1,$2,$3,$4, clock_timestamp(), floor(extract(epoch FROM (clock_timestamp() - $5::timestamptz)) * 1000)::int)
+       RETURNING answered_at`,
+      [a.id, questionId, optionId, opt.correct, since]);
 
     if (k + 1 < qs.length) {
       return { done: false, attempt: publicAttempt(a, await dbNow(c)), question: servedQuestion(qs, a.seed, k + 1) };
     }
     // final answer: the server stamps the finish time and computes duration, score and qualification
-    const score = (await c.query('SELECT count(CASE WHEN is_correct = 1 THEN 1 END) AS s FROM gc_attempt_answers WHERE attempt_id = $1', [a.id])).rows[0].s;
+    const score = (await c.query('SELECT count(*) FILTER (WHERE is_correct) AS s FROM gc_attempt_answers WHERE attempt_id = $1', [a.id])).rows[0].s;
     const durationMs = Math.round((ins.rows[0].answered_at.getTime() - a.started_at.getTime()));
     const tooFast = durationMs < config.minPlausibleMs;
     const status = tooFast ? 'invalid' : 'completed';
@@ -171,7 +171,7 @@ export async function answer(userId, attemptId, { questionId, optionId }) {
     await c.query(
       `UPDATE gc_attempts SET status=$2, finished_at=$3, duration_ms=$4, score=$5, total=$6, qualified=$7, invalid_reason=$8
        WHERE id=$1`,
-      [a.id, status, ins.rows[0].answered_at, durationMs, score, qs.length, qualified ? 1 : 0, tooFast ? 'completed faster than humanly plausible' : null]);
+      [a.id, status, ins.rows[0].answered_at, durationMs, score, qs.length, qualified, tooFast ? 'completed faster than humanly plausible' : null]);
     const fin = await c.query('SELECT * FROM gc_attempts WHERE id = $1', [a.id]);
     return { done: true, attempt: publicAttempt(fin.rows[0], await dbNow(c)) };
   });
@@ -180,7 +180,7 @@ export async function answer(userId, attemptId, { questionId, optionId }) {
 /** Result of the member's most recent finished attempt, with breakdown and leaderboard position. */
 export async function result(userId, challengeId) {
   const chRes = await query(
-    `SELECT ${CHALLENGE_COLS} FROM gc_challenges c WHERE c.id = $1 AND c.status = 'published' AND c.starts_at <= UTC_TIMESTAMP(3)`, [challengeId]);
+    `SELECT ${CHALLENGE_COLS} FROM gc_challenges c WHERE c.id = $1 AND c.status = 'published' AND c.starts_at <= clock_timestamp()`, [challengeId]);
   const ch = chRes.rows[0];
   if (!ch) throw notFound('Challenge not found.');
   // settle a stale open attempt first, so a timed-out run shows its result

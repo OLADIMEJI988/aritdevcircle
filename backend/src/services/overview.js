@@ -13,7 +13,7 @@ const PREVIEW_ROWS = 5;
 async function nextUpcoming() {
   const { rows } = await query(
     `SELECT ${CHALLENGE_COLS} FROM gc_challenges c
-     WHERE c.status = 'published' AND c.starts_at > UTC_TIMESTAMP(3) ORDER BY c.starts_at LIMIT 1`);
+     WHERE c.status = 'published' AND c.starts_at > clock_timestamp() ORDER BY c.starts_at LIMIT 1`);
   return rows[0] || null;
 }
 
@@ -33,7 +33,7 @@ async function isFinalized(row) {
   const { rows } = await query(
     `SELECT count(*) AS n FROM gc_attempts
      WHERE challenge_id = $1 AND status = 'in_progress'
-       AND DATE_ADD(started_at, INTERVAL $2 MICROSECOND) > UTC_TIMESTAMP(3)`,
+       AND started_at + ($2::bigint * interval '1 microsecond') > clock_timestamp()`,
     [row.id, (row.time_limit_seconds * 1000 + config.graceMs) * 1000]);
   return rows[0].n === 0;
 }
@@ -61,7 +61,7 @@ export async function today(userId) {
     // a game that ended earlier today but was dated for another day (e.g. ran past midnight)
     const recent = await query(
       `SELECT ${CHALLENGE_COLS} FROM gc_challenges c
-       WHERE c.status = 'published' AND c.closes_at <= UTC_TIMESTAMP(3) AND c.closes_at > DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 2 DAY)
+       WHERE c.status = 'published' AND c.closes_at <= clock_timestamp() AND c.closes_at > clock_timestamp() - interval '2 days'
        ORDER BY c.closes_at DESC`);
     row = recent.rows.find((r) => dayKey(r.closes_at.getTime()) === todayKey);
   }
@@ -97,7 +97,7 @@ export async function playedChallenges(limit = 60) {
   const { rows } = await query(
     `SELECT ${CHALLENGE_COLS},
        (SELECT count(DISTINCT a.user_id) FROM gc_attempts a WHERE a.challenge_id = c.id AND a.status <> 'in_progress') AS participants
-     FROM gc_challenges c WHERE c.status = 'published' AND c.starts_at <= UTC_TIMESTAMP(3)
+     FROM gc_challenges c WHERE c.status = 'published' AND c.starts_at <= clock_timestamp()
      ORDER BY c.starts_at DESC LIMIT $1`, [limit]);
   return rows.map((r) => ({ ...publicChallenge(r), participants: r.participants }));
 }
@@ -106,7 +106,7 @@ export async function playedChallenges(limit = 60) {
 export async function history(userId, limit = 20, excludeId = null) {
   const { rows } = await query(
     `SELECT ${CHALLENGE_COLS} FROM gc_challenges c
-     WHERE c.status = 'published' AND c.closes_at <= UTC_TIMESTAMP(3) AND ($2 IS NULL OR c.id <> $2)
+     WHERE c.status = 'published' AND c.closes_at <= clock_timestamp() AND ($2::uuid IS NULL OR c.id <> $2::uuid)
      ORDER BY c.closes_at DESC LIMIT $1`, [limit, excludeId]);
   const out = [];
   for (const r of rows) {
@@ -126,10 +126,10 @@ export async function history(userId, limit = 20, excludeId = null) {
 export async function stats(userId) {
   const empty = { played: 0, perfect: 0, bestTimeMs: null, bestRank: null, streak: 0, bestStreak: 0, averageScore: null };
   const chs = await query(
-    `SELECT c.id, (CASE WHEN UTC_TIMESTAMP(3) < c.closes_at THEN 1 ELSE 0 END) AS open,
+    `SELECT c.id, (clock_timestamp() < c.closes_at) AS "open",
        EXISTS (SELECT 1 FROM gc_attempts a WHERE a.challenge_id = c.id AND a.user_id = $1 AND a.status <> 'in_progress') AS played,
-       EXISTS (SELECT 1 FROM gc_attempts a WHERE a.challenge_id = c.id AND a.user_id = $1 AND a.qualified = 1) AS perfect
-     FROM gc_challenges c WHERE c.status = 'published' AND c.starts_at <= UTC_TIMESTAMP(3)
+       EXISTS (SELECT 1 FROM gc_attempts a WHERE a.challenge_id = c.id AND a.user_id = $1 AND a.qualified) AS perfect
+     FROM gc_challenges c WHERE c.status = 'published' AND c.starts_at <= clock_timestamp()
      ORDER BY c.starts_at DESC`, [userId]);
   if (!chs.rows.length) return { stats: empty, form: [] };
 
@@ -145,10 +145,10 @@ export async function stats(userId) {
   for (const r of [...rows].reverse()) { run = r.played ? run + 1 : 0; best = Math.max(best, run); }
 
   const agg = await query(
-    `SELECT count(DISTINCT challenge_id) AS played, count(DISTINCT CASE WHEN qualified = 1 THEN challenge_id END) AS perfect,
-            min(CASE WHEN qualified = 1 THEN duration_ms END) AS best_time, round(avg(score), 1) AS avg_score
+    `SELECT count(DISTINCT challenge_id) AS played, count(DISTINCT CASE WHEN qualified THEN challenge_id END) AS perfect,
+            min(CASE WHEN qualified THEN duration_ms END) AS best_time, round(avg(score), 1) AS avg_score
      FROM gc_attempts WHERE user_id = $1 AND status <> 'in_progress'`, [userId]);
-  const rank = await query('SELECT min(\`rank\`) AS r FROM gc_leaderboard WHERE user_id = $1', [userId]);
+  const rank = await query('SELECT min(rank) AS r FROM gc_leaderboard WHERE user_id = $1', [userId]);
   const a = agg.rows[0];
   const form = rows.slice(0, 14).reverse().map((r) => ({
     challengeId: r.id, state: r.perfect ? 'perfect' : r.played ? 'played' : r.open ? 'open' : 'missed',
@@ -176,7 +176,7 @@ export async function overview(userId) {
 
 export async function publicChallengeById(id) {
   const { rows } = await query(
-    `SELECT ${CHALLENGE_COLS} FROM gc_challenges c WHERE c.id = $1 AND c.status = 'published' AND c.starts_at <= UTC_TIMESTAMP(3)`, [id]);
+    `SELECT ${CHALLENGE_COLS} FROM gc_challenges c WHERE c.id = $1 AND c.status = 'published' AND c.starts_at <= clock_timestamp()`, [id]);
   if (!rows[0]) throw notFound('Challenge not found.');
   return publicChallenge(rows[0]);
 }

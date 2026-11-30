@@ -3,8 +3,8 @@
 /** lifecycle derived from stored status + the database clock */
 export const LIFECYCLE_SQL = `(CASE
   WHEN c.status = 'draft' THEN 'draft'
-  WHEN UTC_TIMESTAMP(3) < c.starts_at THEN 'scheduled'
-  WHEN UTC_TIMESTAMP(3) < c.closes_at THEN 'live'
+  WHEN clock_timestamp() < c.starts_at THEN 'scheduled'
+  WHEN clock_timestamp() < c.closes_at THEN 'live'
   ELSE 'closed' END)`;
 
 export const CHALLENGE_COLS = `c.id, c.title, c.topic, c.description, c.challenge_date, c.starts_at, c.closes_at,

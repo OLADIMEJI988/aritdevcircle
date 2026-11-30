@@ -10,9 +10,9 @@ import { notFound } from '../lib/http.js';
  */
 export async function buildBoard(challengeId, viewerId) {
   const ranked = await query(
-    `SELECT l.\`rank\` AS \`rank\`, l.user_id, l.duration_ms, l.finished_at, l.score, l.total, u.display_name, u.avatar_url
+    `SELECT l.rank AS rank, l.user_id, l.duration_ms, l.finished_at, l.score, l.total, u.display_name, u.avatar_url
      FROM gc_leaderboard l JOIN gc_users u ON u.id = l.user_id
-     WHERE l.challenge_id = $1 ORDER BY l.\`rank\``, [challengeId]);
+     WHERE l.challenge_id = $1 ORDER BY l.rank`, [challengeId]);
   const unranked = await query(
     `SELECT t.user_id, t.status, t.score, t.total, t.duration_ms, t.finished_at, u.display_name, u.avatar_url
      FROM (
@@ -20,7 +20,7 @@ export async function buildBoard(challengeId, viewerId) {
               ROW_NUMBER() OVER (PARTITION BY a.user_id ORDER BY a.score DESC, (a.duration_ms IS NULL), a.duration_ms, a.finished_at) AS rn
        FROM gc_attempts a
        WHERE a.challenge_id = $1 AND a.status <> 'in_progress'
-         AND NOT EXISTS (SELECT 1 FROM gc_attempts q WHERE q.challenge_id = a.challenge_id AND q.user_id = a.user_id AND q.qualified = 1)
+         AND NOT EXISTS (SELECT 1 FROM gc_attempts q WHERE q.challenge_id = a.challenge_id AND q.user_id = a.user_id AND q.qualified)
      ) t JOIN gc_users u ON u.id = t.user_id
      WHERE t.rn = 1`, [challengeId]);
 
@@ -41,7 +41,7 @@ export async function buildBoard(challengeId, viewerId) {
 /** Public leaderboard for a published challenge that has started. */
 export async function leaderboardFor(challengeId, viewerId) {
   const { rows } = await query(
-    `SELECT ${CHALLENGE_COLS} FROM gc_challenges c WHERE c.id = $1 AND c.status = 'published' AND c.starts_at <= UTC_TIMESTAMP(3)`, [challengeId]);
+    `SELECT ${CHALLENGE_COLS} FROM gc_challenges c WHERE c.id = $1 AND c.status = 'published' AND c.starts_at <= clock_timestamp()`, [challengeId]);
   if (!rows[0]) throw notFound('That challenge has no leaderboard.');
   const board = await buildBoard(challengeId, viewerId);
   return { serverNow: await dbNow(), challenge: publicChallenge(rows[0]), ...board };

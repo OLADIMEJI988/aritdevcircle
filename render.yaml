@@ -1,0 +1,29 @@
+# Render Blueprint for the Queen Arit Circle Game Centre API.
+# Render reads this file when you choose New -> Blueprint and connect the GitHub repo.
+# The database is NOT created here: it lives on Neon (see DEPLOY.md). No secrets are stored in this file.
+services:
+  - type: web
+    name: qac-game-api
+    runtime: node
+    rootDir: backend                 # the API lives in the backend/ folder of the repo
+    region: frankfurt                # keep this close to your Neon region (DEPLOY.md recommends Frankfurt for both)
+    plan: free                       # sleeps after ~15 min without traffic; the first request afterwards is slow
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/live       # no database call, so health checks do not wake Neon
+    autoDeployTrigger: commit        # redeploy on every push to the connected branch
+    envVars:
+      - key: DATABASE_URL            # Neon POOLED connection string; Render asks you for it at creation
+        sync: false
+      - key: CORS_ORIGINS            # your Netlify address(es), comma-separated, no trailing slash
+        sync: false
+      - key: JWT_SECRET              # Render generates a long random value for you
+        generateValue: true
+      - key: GAME_TIMEZONE           # defines "today" for the Game of the Day
+        value: Africa/Lagos
+      - key: TRUST_PROXY             # Render sits behind a proxy; needed for correct per-IP rate limiting
+        value: "1"
+      - key: MIN_PLAUSIBLE_MS
+        value: "4000"
+      - key: ALLOW_REGISTRATION
+        value: "true"

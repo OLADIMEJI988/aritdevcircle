@@ -2,7 +2,7 @@
   "name": "queen-arit-circle-game-backend",
   "version": "1.0.0",
   "private": true,
-  "description": "API and MariaDB/MySQL database layer for the Queen Arit Circle Game Centre",
+  "description": "API and PostgreSQL database layer for the Queen Arit Circle Game Centre",
   "type": "module",
   "main": "src/server.js",
   "engines": {
@@ -17,6 +17,6 @@
   },
   "dependencies": {
     "express": "^4.21.2",
-    "mysql2": "^3.11.5"
+    "pg": "^8.23.1"
   }
 }
