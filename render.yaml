@@ -25,7 +25,5 @@ services:
         value: "1"
       - key: MIN_PLAUSIBLE_MS
         value: "4000"
-      - key: ADMIN_REGISTRATION_TOKEN  # secret invite code for the hidden admin sign-up page; blank/removed = admin sign-up closed
-        sync: false
       - key: ALLOW_REGISTRATION
         value: "true"

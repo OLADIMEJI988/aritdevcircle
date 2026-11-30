@@ -36,7 +36,6 @@ Point the frontend at it with `VITE_QAC_API_URL`.
 | `JWT_SECRET` | ≥ 16 chars; signs login tokens |
 | `PORT` | default 4000 (Render sets it for you) |
 | `CORS_ORIGINS` | comma-separated frontend origins, no trailing slash |
-| `ADMIN_REGISTRATION_TOKEN` | Secret invitation code (24+ chars) that lets someone create an **administrator** account from the hidden admin page. Empty/unset = admin sign-up closed (endpoint returns 404). Set it only while onboarding admins |
 | `ALLOW_REGISTRATION` | `false` to close public sign-up |
 | `TRUST_PROXY` | `1` behind a reverse proxy (correct client IPs for rate limits) |
 | `MIN_PLAUSIBLE_MS` | attempts faster than this are marked invalid |
@@ -62,10 +61,9 @@ Point the frontend at it with `VITE_QAC_API_URL`.
 - Correct answers of missed questions stay hidden until the challenge closes.
 - Ranking: perfect score only, then fastest time, then earliest submission (`gc_leaderboard` view).
 - Admin routes require a DB-verified admin role on every request; changes are written to `gc_audit_log`.
-- Admin accounts can be created only (a) with `npm run create-admin`, or (b) via `POST /api/auth/admin/register` when the server has `ADMIN_REGISTRATION_TOKEN` set and the request carries it as `inviteCode`. Public `POST /api/auth/register` always creates `member`s and ignores any `role` field. `POST /api/auth/admin/login` rejects non-admin accounts with the same error as a wrong password. Both are rate limited per IP and admin registration is audited (`admin.register`).
 
 ## API
-Auth: `POST /api/auth/register|login`, `POST /api/auth/admin/register|login`, `GET|PATCH /api/auth/me`
+Auth: `POST /api/auth/register|login`, `GET|PATCH /api/auth/me`
 Game: `GET /api/game/overview|today|challenges|history`, `GET /api/game/challenges/:id/leaderboard|result`,
 `POST /api/game/challenges/:id/attempts`, `GET /api/game/challenges/:id/attempts/active`, `POST /api/game/attempts/:id/answers`
 Admin: `GET|POST /api/admin/challenges`, `GET|PUT|DELETE /api/admin/challenges/:id`,
@@ -73,7 +71,7 @@ Admin: `GET|POST /api/admin/challenges`, `GET|PUT|DELETE /api/admin/challenges/:
 Health: `GET /api/health`
 
 ## API
-Auth: `POST /api/auth/register|login`, `POST /api/auth/admin/register|login`, `GET|PATCH /api/auth/me`
+Auth: `POST /api/auth/register|login`, `GET|PATCH /api/auth/me`
 Game: `GET /api/game/overview|today|challenges|history`, `GET /api/game/challenges/:id/leaderboard|result`,
 `POST /api/game/challenges/:id/attempts`, `GET /api/game/challenges/:id/attempts/active`, `POST /api/game/attempts/:id/answers`
 Admin: `GET|POST /api/admin/challenges`, `GET|PUT|DELETE /api/admin/challenges/:id`,
