@@ -50,9 +50,9 @@ export function Eyebrow({ children }) {
 
 export function SectionTitle({ children, aside }) {
   return (
-    <div className="flex items-end justify-between gap-4 mb-4">
-      <h2 className="text-white text-[22px] lg:text-[26px] font-medium tracking-wide">{children}</h2>
-      {aside}
+    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mb-4">
+      <h2 className="min-w-0 flex-1 basis-32 text-white text-[22px] lg:text-[26px] font-medium tracking-wide">{children}</h2>
+      {aside && <div className="shrink-0">{aside}</div>}
     </div>
   );
 }

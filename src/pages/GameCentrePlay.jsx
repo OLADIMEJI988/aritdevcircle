@@ -219,7 +219,7 @@ export default function GameCentrePlay() {
         >
           <Card feature className="p-5 sm:p-8">
             <h1 className="text-white text-[22px] sm:text-[28px] font-medium leading-snug tracking-wide" id="qtext">{question.text}</h1>
-            <div role="radiogroup" aria-labelledby="qtext" className="mt-6 grid gap-3">
+            <div role="radiogroup" aria-labelledby="qtext" className="mt-6 grid grid-cols-1 gap-3">
               {question.options.map((o, i) => {
                 const on = selected === i;
                 return (

@@ -234,7 +234,7 @@ function PreviewCard({ lb, challengeId, state }) {
   return (
     <Card className="p-5 sm:p-6">
       <SectionTitle aside={hasBoard && <Link to={ROUTES.leaderboard(challengeId)} className="whitespace-nowrap text-[14px] text-[#fc4f7b] underline-offset-4 hover:underline">Full leaderboard →</Link>}>
-        <span className="flex items-center gap-2"><Trophy size={22} className="text-[#fc4f7b]" aria-hidden="true" /> {state === 'completed' ? 'Final leaderboard' : "Today's leaderboard"}</span>
+        <span className="flex items-center gap-2"><Trophy size={22} className="shrink-0 text-[#fc4f7b]" aria-hidden="true" /> {state === 'completed' ? 'Final leaderboard' : "Today's leaderboard"}</span>
       </SectionTitle>
       {!hasBoard ? (
         <EmptyState compact icon={Trophy} title="No leaderboard yet">{state === 'upcoming' ? 'The leaderboard opens as soon as the game starts.' : 'The leaderboard appears when a challenge is live.'}</EmptyState>
@@ -287,18 +287,18 @@ export default function GameCentre() {
       </motion.div>
 
       {error ? <ErrorNote error={error} onRetry={reload} /> : loading && !data ? (
-        <div className="grid gap-6 lg:grid-cols-3"><Skeleton className="h-[380px] lg:col-span-2" /><Skeleton className="h-[380px]" /></div>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3"><Skeleton className="h-[380px] lg:col-span-2" /><Skeleton className="h-[380px]" /></div>
       ) : (
         <>
-          <div className="grid items-start gap-6 lg:grid-cols-3">
-            <div className="space-y-6 lg:col-span-2">
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+            <div className="min-w-0 space-y-6 lg:col-span-2">
               {state === 'live' ? <TodayCard data={data} onChanged={reload} />
                 : state === 'upcoming' ? <UpcomingCard data={data} onChanged={reload} />
                 : state === 'completed' ? <CompletedCard data={data} />
                 : <NoChallenge upcoming={data.today.upcoming} />}
               <PreviewCard lb={data.leaderboard} challengeId={data.today.challenge?.id} state={state} />
             </div>
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-6">
               <StatsCard stats={data.stats} form={data.form} hasPlayer={!!player} />
               <HowItWorks />
             </div>

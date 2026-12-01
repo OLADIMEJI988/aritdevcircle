@@ -139,7 +139,7 @@ export default function GameCentreResults() {
                   <div className="min-w-0 flex-1">
                     <p className="text-[12px] uppercase tracking-wider text-[#9a9a9a]">Question {i + 1}{b.timeMs != null && <span className="exo tabular-nums normal-case tracking-normal"> · {formatDuration(b.timeMs)}</span>}</p>
                     <p className="mt-0.5 text-white text-[17px] leading-snug">{b.text}</p>
-                    <ul className="mt-3 grid gap-1.5 text-[14px]">
+                    <ul className="mt-3 grid grid-cols-1 gap-1.5 text-[14px]">
                       {b.options.map((o, oi) => {
                         const yours = b.yourIndex === oi;
                         const right = b.correctIndex === oi;

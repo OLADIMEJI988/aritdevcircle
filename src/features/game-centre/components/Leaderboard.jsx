@@ -19,22 +19,22 @@ export function LeaderRow({ entry, compact = false }) {
   return (
     <li
       aria-label={`${entry.rank ? `Rank ${entry.rank}, ` : ''}${entry.name}${entry.isYou ? ' (you)' : ''}, ${formatDuration(entry.durationMs)}`}
-      className={`flex items-center gap-3 rounded-xl border px-3 ${compact ? 'py-2' : 'py-3'} transition
+      className={`flex min-w-0 items-center gap-2 rounded-xl border px-2 xsm:gap-3 xsm:px-3 ${compact ? 'py-2' : 'py-3'} transition
         ${entry.isYou ? 'border-[#fc4f7b] bg-[#fc4f7b]/10 shadow-[0_0_8px_rgba(255,79,118,0.35)]' : first ? 'border-[#fc4f7b]/60 bg-[#fc4f7b]/[0.06]' : medal ? 'border-[#3a3a3a] bg-white/[0.03]' : 'border-transparent hover:bg-white/[0.03]'}`}
     >
       <RankBadge rank={entry.rank} size={compact ? 32 : 38} />
       <Avatar name={entry.name} url={entry.avatarUrl} size={compact ? 34 : 42} ring={first} />
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 text-white truncate">
-          <span className="truncate font-medium">{entry.name}</span>
-          {first && <Crown size={16} className="text-[#fc4f7b] shrink-0" aria-label="Leader" />}
+        <p className="flex min-w-0 items-center gap-1.5 text-white xsm:gap-2">
+          <span className="min-w-0 truncate font-medium">{entry.name}</span>
+          {first && <Crown size={16} className="hidden shrink-0 text-[#fc4f7b] xsm:block" aria-label="Leader" />}
           {entry.isYou && <span className="rounded-full bg-[#fc4f7b] px-2 py-[1px] text-[11px] font-semibold text-white shrink-0">You</span>}
         </p>
-        {!compact && entry.rank != null && <p className="text-[12px] text-[#9a9a9a]">{entry.score}/{entry.total} correct</p>}
-        {entry.rank == null && <p className="text-[12px] text-[#9a9a9a]">{entry.status === 'expired' ? 'Timed out' : entry.status === 'invalid' ? 'Not valid' : `${entry.score}/${entry.total} correct · not ranked`}</p>}
+        {!compact && entry.rank != null && <p className="truncate text-[12px] text-[#9a9a9a]">{entry.score}/{entry.total} correct</p>}
+        {entry.rank == null && <p className="truncate text-[12px] text-[#9a9a9a]">{entry.status === 'expired' ? 'Timed out' : entry.status === 'invalid' ? 'Not valid' : `${entry.score}/${entry.total} correct · not ranked`}</p>}
       </div>
-      <p className="exo tabular-nums text-[17px] lg:text-[18px] text-white flex items-center gap-1.5 shrink-0">
-        {entry.durationMs != null && <Timer size={14} className="text-[#fc4f7b]" aria-hidden="true" />}
+      <p className="exo tabular-nums flex shrink-0 items-center gap-1 text-[15px] text-white xsm:gap-1.5 xsm:text-[17px] lg:text-[18px]">
+        {entry.durationMs != null && <Timer size={14} className="hidden text-[#fc4f7b] min-[340px]:block" aria-hidden="true" />}
         {entry.durationMs != null ? formatDuration(entry.durationMs) : '—'}
       </p>
     </li>

@@ -109,7 +109,7 @@ function Editor({ id, onChanged, onSelect, msg, setMsg }) {
       </div>
       {locked && <p className="mb-4 flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-[14px] text-amber-200"><Lock size={15} /> Players have started this challenge, so its content is locked to keep the competition fair.</p>}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div><label className="mb-1 block text-[13px] text-[#BBBABA]" htmlFor="c-title">Title</label><input id="c-title" className={field} disabled={readOnly} value={form.title} onChange={set('title')} maxLength={80} /></div>
         <div><label className="mb-1 block text-[13px] text-[#BBBABA]" htmlFor="c-topic">Topic tag</label><input id="c-topic" className={field} disabled={readOnly} value={form.topic} onChange={set('topic')} maxLength={24} /></div>
         <div className="sm:col-span-2"><label className="mb-1 block text-[13px] text-[#BBBABA]" htmlFor="c-desc">Description / introduction</label><textarea id="c-desc" rows={2} className={field} disabled={readOnly} value={form.description} onChange={set('description')} maxLength={300} /></div>
@@ -149,7 +149,7 @@ function ChallengesTab() {
   if (list.loading && !list.data) return <Skeleton className="h-[400px]" />;
   const rows = list.data;
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[320px_1fr]">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
       <div className="space-y-3">
         <Button className="w-full" variant={sel === null ? 'primary' : 'outline'} onClick={() => { setMsg(null); setSel(null); }}><Plus size={16} /> New challenge</Button>
         <Card className="divide-y divide-[#262626] overflow-hidden">
