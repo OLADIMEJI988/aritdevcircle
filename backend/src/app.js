@@ -26,7 +26,9 @@ export function createApp() {
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     return next();
   });
-  app.use(express.json({ limit: '200kb' }));
+  // The import endpoints parse their own (larger) bodies after the admin check, so skip the small global JSON limit for them.
+  const smallJson = express.json({ limit: '200kb' });
+  app.use((req, res, next) => (req.path.startsWith('/api/admin/imports') ? next() : smallJson(req, res, next)));
 
   // Liveness only (no database): lets a host's health check run without waking a sleeping database.
   app.get('/api/live', (req, res) => res.json({ ok: true }));

@@ -28,7 +28,7 @@ export function rateLimit({ windowMs, max, key }) {
     const k = key(req);
     const now = Date.now();
     const arr = (hits.get(k) || []).filter((t) => now - t < windowMs);
-    if (arr.length >= max) {
+    if (arr.length >= (typeof max === 'function' ? max() : max)) { // max may be a function so limits can be tuned without a restart
       res.set('Retry-After', String(Math.ceil(windowMs / 1000)));
       return next(new HttpError(429, 'RATE_LIMITED', 'Too many attempts. Please wait a moment and try again.'));
     }

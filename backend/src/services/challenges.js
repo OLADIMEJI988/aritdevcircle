@@ -14,7 +14,7 @@ async function attemptCount(client, id) {
   return rows[0].n;
 }
 
-async function writeQuestions(client, challengeId, questions) {
+export async function writeQuestions(client, challengeId, questions) {
   await client.query('DELETE FROM gc_questions WHERE challenge_id = $1', [challengeId]);
   for (let i = 0; i < questions.length; i++) {
     const q = questions[i];
@@ -29,7 +29,7 @@ async function writeQuestions(client, challengeId, questions) {
   }
 }
 
-function mapDbError(e) {
+export function mapDbError(e) {
   if (isDuplicate(e, 'challenges_date')) {
     return conflict('A challenge already exists for that date. Edit it, or choose another date.', 'DATE_TAKEN');
   }

@@ -153,7 +153,7 @@ export default function GameCentreResults() {
                       })}
                     </ul>
                     {b.explanation ? <p className="mt-3 text-[13px] leading-5 text-[#BBBABA]">{b.explanation}</p>
-                      : !b.correct && <p className="mt-3 flex items-center gap-1.5 text-[13px] text-[#9a9a9a]"><Lock size={13} aria-hidden="true" /> The correct answer unlocks when this challenge closes{data.closed ? '' : ` in ${formatRemaining(data.closesAt - now)}`}, so nobody can pass it on while it's live.</p>}
+                      : b.correctIndex == null && <p className="mt-3 flex items-center gap-1.5 text-[13px] text-[#9a9a9a]"><Lock size={13} aria-hidden="true" /> The correct answer unlocks when this challenge closes{data.closed ? '' : ` in ${formatRemaining(data.closesAt - now)}`}, so nobody can pass it on while it's live.</p>}
                   </div>
                 </div>
               </Card>

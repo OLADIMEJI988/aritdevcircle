@@ -88,3 +88,23 @@ real PostgreSQL database. **It drops and recreates the `gc_*` tables there**, so
 - Tested on PostgreSQL 16 only, against a local server. It has not been run against Neon or Render themselves.
 - The rate limiter is in-memory (per instance); use a shared store or gateway limits if you scale horizontally.
 - A challenge can only be deleted while it is a draft with no attempts.
+
+
+## Bulk question import
+
+Admins can upload one document with many questions (Admin → **Import questions**). The server extracts the questions,
+the admin reviews and edits them, and on approval they are spread over consecutive **draft** days of at most 5 questions.
+
+- Endpoints (all admin-only, under `/api/admin/imports`): `GET /config`, `POST /parse?name=<file>` (raw file body, processed
+  in memory and never stored), `POST /plan` (dry run: validation flags + day plan), `POST /commit` (one transaction;
+  idempotent on the client-generated `importId`).
+- Formats: PDF (text-based), DOCX (including Word/Google-Docs list numbering), CSV/TSV, TXT/Markdown. File type is detected from
+  the content, not the extension. Scanned PDFs are refused (no OCR). Google Docs links cannot be read: download as DOCX or PDF.
+- Limits mirror the existing editor (question 8-300, option <=120, 2-5 options, explanation <=240). Nothing is truncated:
+  over-long text is flagged for the admin to edit. A missing or ambiguous correct answer is never guessed.
+- A day needs exactly 5 questions to be published (unchanged). A final day with fewer is created as a draft and cannot be
+  published until it is completed in the Challenges tab.
+- Database: one new table, `gc_question_imports` (`database/migrations/001_question_imports.sql`; `npm run db:migrate`
+  applies it to existing databases and is safe to re-run).
+- Env (optional): `IMPORT_MAX_FILE_BYTES` (5 MB), `IMPORT_MAX_QUESTIONS` (500), `IMPORT_MAX_PDF_PAGES` (200),
+  `IMPORT_PARSE_PER_MINUTE` / `IMPORT_COMMIT_PER_MINUTE` (20).

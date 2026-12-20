@@ -13,10 +13,12 @@
     "dev": "node --watch src/server.js",
     "db:migrate": "node scripts/migrate.js",
     "create-admin": "node scripts/create-admin.js",
-    "test": "node --test test/api.test.js"
+    "test": "node --test --test-concurrency=1 test/api.test.js test/extract.test.js test/formats.test.js test/schedule.test.js"
   },
   "dependencies": {
     "express": "^4.21.2",
+    "jszip": "3.10.1",
+    "pdfjs-dist": "4.10.38",
     "pg": "^8.23.1"
   }
 }

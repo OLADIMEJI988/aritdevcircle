@@ -2,10 +2,13 @@ import { Router } from 'express';
 import { wrap, requireUuid } from '../lib/http.js';
 import { requireAdmin } from '../auth/middleware.js';
 import * as ch from '../services/challenges.js';
+import importRoutes from './adminImports.js';
 
 const r = Router();
 r.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 r.use(requireAdmin); // every admin route requires a signed-in user whose role is "admin" in the database
+
+r.use('/imports', importRoutes); // bulk question import (still behind requireAdmin above)
 
 r.get('/challenges', wrap(async (req, res) => res.json({ challenges: await ch.adminList() })));
 r.post('/challenges', wrap(async (req, res) => res.status(201).json(await ch.create(req.user.id, req.body))));

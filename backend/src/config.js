@@ -36,6 +36,19 @@ export const config = {
   // slack for network latency when enforcing the per-attempt time limit
   graceMs: 3000,
   tokenTtlSeconds: 7 * 24 * 3600,
+  // Bulk question import (see lib/import and services/questionImport.js). Uploaded files are processed in memory
+  // and never written to disk or the database.
+  import: {
+    maxFileBytes: Number(env.IMPORT_MAX_FILE_BYTES) || 5 * 1024 * 1024,
+    maxQuestions: Number(env.IMPORT_MAX_QUESTIONS) || 500,
+    maxPdfPages: Number(env.IMPORT_MAX_PDF_PAGES) || 200,
+    // cap on decompressed document.xml inside a .docx (zip-bomb guard)
+    maxDocxXmlBytes: 25 * 1024 * 1024,
+    parseTimeoutMs: 30_000,
+    // per administrator, per minute
+    parsePerMinute: Number(env.IMPORT_PARSE_PER_MINUTE) || 20,
+    commitPerMinute: Number(env.IMPORT_COMMIT_PER_MINUTE) || 20,
+  },
 };
 
 export function assertConfig() {

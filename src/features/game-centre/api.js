@@ -56,6 +56,30 @@ async function request(method, path, body) {
   return sync(json);
 }
 
+/** Raw-file upload with progress (fetch cannot report upload progress). Same auth and error conventions as request(). */
+function upload(path, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    if (!API_URL) { reject(new ApiError('The Game Centre backend is not configured. Set VITE_QAC_API_URL.', { code: 'NOT_CONFIGURED' })); return; }
+    const token = getToken();
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_URL}/api${path}`);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
+    xhr.upload.onload = () => onProgress?.(1);
+    xhr.onerror = () => reject(new ApiError("We can't reach the Game Centre server right now. Check your connection and try again.", { code: 'NETWORK' }));
+    xhr.onabort = () => reject(new ApiError('The upload was cancelled.', { code: 'ABORTED' }));
+    xhr.onload = () => {
+      let json = null;
+      try { json = JSON.parse(xhr.responseText); } catch { /* non-JSON error page */ }
+      if (xhr.status >= 200 && xhr.status < 300) { resolve(sync(json)); return; }
+      if (xhr.status === 403 && typeof window !== 'undefined') window.dispatchEvent(new Event('qac:forbidden'));
+      reject(new ApiError(json?.error?.message || (xhr.status === 413 ? 'That file is too large.' : `Request failed (${xhr.status}).`), { code: json?.error?.code || 'HTTP_ERROR', status: xhr.status }));
+    };
+    xhr.send(file);
+  });
+}
+
 const get = (p) => request('GET', p);
 const post = (p, b) => request('POST', p, b ?? {});
 
@@ -91,6 +115,12 @@ export const gameApi = {
   adminClose: (id) => post(`/admin/challenges/${id}/close`),
   adminResults: (id) => get(`/admin/challenges/${id}/results`),
   adminAudit: async () => (await get('/admin/audit')).entries,
+
+  /* ----- admin: bulk question import ----- */
+  importConfig: () => get('/admin/imports/config'),
+  importParse: (file, onProgress) => upload(`/admin/imports/parse?name=${encodeURIComponent(file.name)}`, file, onProgress),
+  importPlan: (input) => post('/admin/imports/plan', input),
+  importCommit: (input) => post('/admin/imports/commit', input),
 };
 
 /** Downscale a chosen image to a small square JPEG data-URL for the avatar. */

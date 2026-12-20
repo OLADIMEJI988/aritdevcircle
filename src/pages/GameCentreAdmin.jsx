@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ClipboardList, Lock, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { Avatar, Button, Card, EmptyState, ErrorNote, Eyebrow, Skeleton } from '../features/game-centre/components/ui';
 import Dropdown from '../features/game-centre/components/Dropdown';
+import QuestionImport from '../features/game-centre/components/QuestionImport';
 import { AuthForm } from '../features/game-centre/components/AuthForm';
 import { gameApi } from '../features/game-centre/api';
 import { usePlayer, useAsync } from '../features/game-centre/hooks';
@@ -271,12 +272,12 @@ export default function GameCentreAdmin() {
   } else {
     body = (
       <>
-        <div className="mb-6 flex gap-2" role="tablist">
-          {[['challenges', 'Challenges'], ['results', 'Participants & results'], ['activity', 'Activity log']].map(([k, l]) => (
+        <div className="mb-6 flex flex-wrap gap-2" role="tablist">
+          {[['challenges', 'Challenges'], ['import', 'Import questions'], ['results', 'Participants & results'], ['activity', 'Activity log']].map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-full border px-4 py-1.5 text-[14px] transition ${tab === k ? 'border-[#fc4f7b] bg-[#fc4f7b]/15 text-white' : 'border-[#313131] text-[#BBBABA] hover:text-white'}`}>{l}</button>
           ))}
         </div>
-        {tab === 'challenges' ? <ChallengesTab /> : tab === 'results' ? <ResultsTab /> : <ActivityTab />}
+        {tab === 'challenges' ? <ChallengesTab /> : tab === 'import' ? <QuestionImport onOpenChallenges={() => setTab('challenges')} /> : tab === 'results' ? <ResultsTab /> : <ActivityTab />}
         <p className="mt-10 text-center text-[12px] text-[#7d7d7d]"><Link to={ROUTES.home} className="underline underline-offset-4 hover:text-white">Back to Game Centre</Link> · Times shown in your local time zone ({toDateInput(Date.now())}).</p>
       </>
     );
